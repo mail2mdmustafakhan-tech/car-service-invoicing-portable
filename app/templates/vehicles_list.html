@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_sortable.html" import sort_th with context %}
+{% from "_counts.html" import countline with context %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('veh.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('veh.title') }}</h1>
+    {{ countline(counts_for('vehicles'), 'count.vehicles') }}
+  </div>
+  <div class="actions">
+    <a class="btn" href="/vehicles/tidy">{{ t('tidy.title') }}</a>
+    <a class="btn" href="/vehicles/import/template">{{ t('reg.template') }}</a>
+    <a class="btn" href="/vehicles/import">{{ t('reg.title') }}</a>
+    <a class="btn accent" href="/vehicles/new">{{ t('veh.new') }}</a>
+  </div>
+</div>
+
+<form class="toolbar" method="get" action="/vehicles">
+  <input class="grow" type="search" name="q" value="{{ q }}"
+         placeholder="{{ t('veh.search_hint') }}" aria-label="{{ t('action.search') }}">
+  <div class="check">
+    <input type="checkbox" id="inactive" name="inactive" value="1" {% if inactive %}checked{% endif %}>
+    <label for="inactive">{{ t('cust.show_inactive') }}</label>
+  </div>
+  <button class="btn" type="submit">{{ t('action.search') }}</button>
+  {% if q or inactive %}<a class="btn link" href="/vehicles">{{ t('action.clear') }}</a>{% endif %}
+</form>
+
+<div class="panel">
+  {% if vehicles %}
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          {% set keep = {'q': q, 'inactive': inactive} %}
+          {{ sort_th('plate',    t('veh.plate'), extra=keep) }}
+          {{ sort_th('make',     t('veh.make') ~ ' / ' ~ t('veh.model'), extra=keep) }}
+          {{ sort_th('year',     t('veh.year'),  numeric=True, extra=keep) }}
+          {{ sort_th('colour',   t('veh.colour'), extra=keep) }}
+          {{ sort_th('owner',    t('veh.owner'), extra=keep) }}
+          {{ sort_th('odometer', t('veh.odometer'), numeric=True, extra=keep) }}
+          {{ sort_th('invoices', t('nav.invoices'), numeric=True, extra=keep) }}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in vehicles %}
+        <tr>
+          <td class="tight">
+            <a href="/vehicles/{{ v['id'] }}">{{ v['plate_no'] }}</a>
+            {% if not v['is_active'] %}<span class="pill draft">{{ t('cust.inactive') }}</span>{% endif %}
+          </td>
+          <td>{{ (v['make'] ~ ' ' ~ v['model']) | trim or '—' }}</td>
+          <td class="num">{{ v['model_year'] or '—' }}</td>
+          <td>{{ v['colour'] or '—' }}</td>
+          <td><a href="/customers/{{ v['customer_id'] }}">{{ v['customer_name'] }}</a></td>
+          <td class="num">{% if v['odometer'] %}{{ '{:,}'.format(v['odometer']) }}{% else %}—{% endif %}</td>
+          <td class="num">{{ v['invoice_count'] }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn small" href="/invoices/new?customer_id={{ v['customer_id'] }}&vehicle_id={{ v['id'] }}">{{ t('inv.new') }}</a>
+              <a class="btn small" href="/vehicles/{{ v['id'] }}/edit">{{ t('action.edit') }}</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, request) }}
+  {% else %}
+  <div class="empty">
+    <p>{{ t('veh.none') if not q else t('msg.no_results') }}</p>
+    <a class="btn primary" href="/vehicles/new">{{ t('veh.new') }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

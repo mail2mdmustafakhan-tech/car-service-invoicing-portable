@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% from "_customer_alert.html" import customer_alert_dialog, customer_option_data with context %}
+{% from "_macros.html" import field with context %}
+{% from "_picker.html" import customer_search with context %}
+{% set editing = order is not none %}
+{% block title %}{{ t('con.edit') if editing else t('con.new') }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="/contracts">{{ t('con.title') }}</a>
+  {% if editing %} / <a href="/contracts/{{ order['id'] }}">{{ order['contract_no'] }}</a>{% endif %}
+</div>
+
+<div class="pagehead">
+  <div>
+    <h1>{{ t('con.edit') if editing else t('con.new') }}</h1>
+    {% if editing %}<div class="breadcrumb">{{ order['contract_no'] }}</div>{% endif %}
+  </div>
+</div>
+
+<form method="post" id="contract-form"
+      action="{{ '/contracts/' ~ order['id'] ~ '/edit' if editing else '/contracts/new' }}">
+
+  {# ---- Car and owner --------------------------------------------------- #}
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('con.details') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_customer_id">{{ t('con.owner') }} *</label>
+          {{ customer_search('f_customer_id') }}
+          <select id="f_customer_id" name="customer_id" required>
+            <option value="">{{ t('inv.select_customer') }}</option>
+            {% set chosen_customer = order['customer_id'] if editing else preset_customer_id %}
+            {% for c in picker_customers(chosen_customer) %}
+            <option value="{{ c['id'] }}"{{ customer_option_data(c) }} {% if chosen_customer == c['id'] %}selected{% endif %}>
+              {{ loc(c, 'name') }}{% if c['phone'] %} — {{ c['phone'] }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          {{ customer_alert_dialog() }}
+          <p class="hint"><a href="/customers/new">{{ t('cust.new') }}</a></p>
+        </div>
+
+        <div class="field">
+          <label for="f_vehicle_id">{{ t('inv.vehicle') }}</label>
+          {% set chosen_vehicle = order['vehicle_id'] if editing else preset_vehicle_id %}
+          <select id="f_vehicle_id" name="vehicle_id" data-selected="{{ chosen_vehicle or '' }}">
+            <option value="">{{ t('inv.no_vehicle') }}</option>
+            {% for v in cars_of(chosen_customer) %}
+            <option value="{{ v['id'] }}" data-customer="{{ v['customer_id'] }}"
+                    data-odometer="{{ v['odometer'] or '' }}"
+                    {% if chosen_vehicle == v['id'] %}selected{% endif %}>
+              {{ v['plate_no'] }}{% if v['make'] or v['model'] %} — {{ (v['make'] ~ ' ' ~ v['model']) | trim }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <p class="hint"><a href="/vehicles/new">{{ t('veh.new') }}</a></p>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        {{ field('date_in', t('con.date_in'),
+                 order['date_in'] if editing else today(), type='date', required=True) }}
+        {{ field('expected_date_out', t('con.date_out'),
+                 order['expected_date_out'] if editing else '', type='date') }}
+        {{ field('odometer', t('con.odometer'), order['odometer'] if editing else '',
+                 type='number', attrs='min="0" step="1" class="num"', hint='km') }}
+        {{ field('car_code', t('con.car_code'), order['car_code'] if editing else '') }}
+        {{ field('technician_name', t('con.technician'),
+                 order['technician_name'] if editing else '') }}
+      </div>
+    </div>
+  </section>
+
+  {# ---- Repairs requested, and what the technician found ----------------- #}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t('con.repairs_requested') }}</h2>
+      <button type="button" class="btn small" id="add-repair">{{ t('con.add_repair') }}</button>
+    </div>
+    <div class="panel-body">
+      <div class="scrollx">
+        <table class="linetable" id="repairs">
+          <thead>
+            <tr>
+              <th class="col-desc">{{ t('con.repairs') }}</th>
+              <th>{{ t('con.remarks_full') }}</th>
+              <th class="col-price num">{{ t('con.expenses') }}</th>
+              <th class="col-kill"></th>
+            </tr>
+          </thead>
+          <tbody id="repairs-body">
+            {% for item in items %}
+            <tr class="line-row">
+              <td class="col-desc">
+                <input type="text" name="item_description" class="line-desc" list="catalog-names"
+                       value="{{ item['description'] }}"
+                       placeholder="{{ t('inv.pick_custom') }}">
+                <input type="hidden" name="item_catalog_id" class="line-catalog"
+                       value="{{ item['catalog_item_id'] or '' }}">
+                <input type="hidden" name="item_description_ar" class="line-desc-ar"
+                       value="{{ item['description_ar'] }}">
+              </td>
+              <td><input type="text" name="item_remarks" value="{{ item['technician_remarks'] }}"></td>
+              <td><input type="text" name="item_expense" class="line-expense num"
+                         value="{{ from_minor(item['expense_minor']) if item['expense_minor'] else '' }}"
+                         inputmode="decimal"></td>
+              <td class="col-kill">
+                <button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <template id="repair-template">
+        <tr class="line-row">
+          <td class="col-desc">
+            <input type="text" name="item_description" class="line-desc" list="catalog-names" value=""
+                   placeholder="{{ t('inv.pick_custom') }}">
+            <input type="hidden" name="item_catalog_id" class="line-catalog" value="">
+            <input type="hidden" name="item_description_ar" class="line-desc-ar" value="">
+          </td>
+          <td><input type="text" name="item_remarks" value=""></td>
+          <td><input type="text" name="item_expense" class="line-expense num" value="" inputmode="decimal"></td>
+          <td class="col-kill">
+            <button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button>
+          </td>
+        </tr>
+      </template>
+    </div>
+  </section>
+
+  {# ---- Spare parts ------------------------------------------------------ #}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t('con.parts') }}</h2>
+      <button type="button" class="btn small" id="add-part">{{ t('con.add_part') }}</button>
+    </div>
+    <div class="panel-body">
+      <div class="scrollx">
+        <table class="linetable" id="parts">
+          <thead>
+            <tr>
+              <th style="width:130px">{{ t('con.part_number') }}</th>
+              <th class="col-desc">{{ t('con.part_name') }}</th>
+              <th style="width:165px">{{ t('con.sourced') }}</th>
+              <th class="col-qty num">{{ t('inv.qty') }}</th>
+              <th class="col-price num">{{ t('inv.unit_price') }}</th>
+              <th class="col-total num">{{ t('inv.line_total') }}</th>
+              <th class="col-kill"></th>
+            </tr>
+          </thead>
+          <tbody id="parts-body">
+            {% for p in parts %}
+            <tr class="line-row">
+              <td><input type="text" name="part_number" value="{{ p['part_number'] }}"></td>
+              <td class="col-desc">
+                <input type="text" name="part_description" class="line-desc" list="catalog-names"
+                       value="{{ p['description'] }}"
+                       placeholder="{{ t('inv.pick_custom') }}">
+                <input type="hidden" name="part_catalog_id" class="line-catalog"
+                       value="{{ p['catalog_item_id'] or '' }}">
+                <input type="hidden" name="part_description_ar" class="line-desc-ar"
+                       value="{{ p['description_ar'] }}">
+              </td>
+              {# Always submits, never a checkbox: an unticked checkbox is not
+                 submitted at all, which would shift every later row's value
+                 up by one and attach the wrong origin to the wrong part.
+                 A list to pick from, and anything else you type is kept. #}
+              <td>
+                <input type="text" name="part_sourced" class="line-sourced"
+                       list="part-sources" value="{{ p['source'] or 'own_stock' }}">
+              </td>
+              <td><input type="text" name="part_qty" class="line-qty num"
+                         value="{{ fmt_qty(p['qty_milli']) }}" inputmode="decimal"></td>
+              <td><input type="text" name="part_price" class="line-price num"
+                         value="{{ from_minor(p['unit_price_minor']) }}" inputmode="decimal"></td>
+              <td class="col-total line-total">0.00</td>
+              <td class="col-kill">
+                <button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <template id="part-template">
+        <tr class="line-row">
+          <td><input type="text" name="part_number" value=""></td>
+          <td class="col-desc">
+            <input type="text" name="part_description" class="line-desc" list="catalog-names" value=""
+                   placeholder="{{ t('inv.pick_custom') }}">
+            <input type="hidden" name="part_catalog_id" class="line-catalog" value="">
+            <input type="hidden" name="part_description_ar" class="line-desc-ar" value="">
+          </td>
+          <td>
+            <input type="text" name="part_sourced" class="line-sourced"
+                   list="part-sources" value="own_stock">
+          </td>
+          <td><input type="text" name="part_qty" class="line-qty num" value="1" inputmode="decimal"></td>
+          <td><input type="text" name="part_price" class="line-price num" value="" inputmode="decimal"></td>
+          <td class="col-total line-total">0.00</td>
+          <td class="col-kill">
+            <button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button>
+          </td>
+        </tr>
+      </template>
+
+      {% if parts_markup_bp %}
+        <p class="hint" id="markup-hint" data-markup-bp="{{ parts_markup_bp }}">
+          {{ t('con.markup_hint') }} {{ fmt_rate(parts_markup_bp) }}%.
+        </p>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ---- Condition of the car, and the running estimate -------------------- #}
+  <section class="panel">
+    <div class="panel-body">
+      <div class="cols">
+        <div>
+          <div class="field">
+            <label for="f_damage_notes">{{ t('con.damage_notes') }}</label>
+            <textarea id="f_damage_notes" name="damage_notes">{{ order['damage_notes'] if editing else '' }}</textarea>
+            <p class="hint">{{ t('con.damage_hint') }}</p>
+          </div>
+          <div class="field">
+            <label for="f_notes">{{ t('inv.notes') }}</label>
+            <textarea id="f_notes" name="notes">{{ order['notes'] if editing else '' }}</textarea>
+          </div>
+        </div>
+
+        <div class="totals" aria-live="polite">
+          <div class="line"><span>{{ t('con.labour_estimate') }}</span><span id="t-labour">0.00</span></div>
+          <div class="line"><span>{{ t('con.parts_estimate') }}</span><span id="t-parts">0.00</span></div>
+          <div class="line grand"><span>{{ t('con.estimate_total') }}</span><span id="t-estimate">0.00</span></div>
+          <p class="hint">{{ t('con.estimate_note') }}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="formactions">
+    <button class="btn accent" type="submit" name="status"
+            value="{{ order['status'] if editing else 'open' }}">{{ t('action.save') }}</button>
+    <a class="btn link spacer" href="{{ '/contracts/' ~ order['id'] if editing else '/contracts' }}">{{ t('action.cancel') }}</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static('js/customer-alert.js') }}"></script>
+<script src="{{ static('js/picker.js') }}"></script>
+{# The one list behind every description box on this page. A <datalist> is
+   the browser's own combo box: the field still accepts anything typed, so a
+   custom description needs no second field to live in. #}
+{# Where a part came from. Suggestions, not a fixed set -- a workshop finds
+   a new supplier more often than anyone edits a list in the code. #}
+<datalist id="part-sources">
+  {% for o in options.sources %}<option value="{{ o['value'] }}" label="{{ loc(o, 'label_en') }}"></option>
+  {% endfor %}
+</datalist>
+
+<datalist id="catalog-names">
+  {% for ci in catalog %}<option value="{{ (ci['code'] ~ ' \u2014 ' ~ loc(ci, 'name_en')) if ci['code'] else loc(ci, 'name_en') }}"></option>
+  {% endfor %}
+</datalist>
+
+<script id="catalog-data" type="application/json">{{ catalog_json | tojson }}</script>
+<script src="{{ static('js/money.js') }}"></script>
+<script src="{{ static('js/contract-form.js') }}"></script>
+{% endblock %}

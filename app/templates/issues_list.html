@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_sortable.html" import sort_th with context %}
+{% from "_counts.html" import countline with context %}
+{% block title %}{{ t('iss.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('iss.title') }}</h1>
+    {{ countline(counts_for('issues'), 'count.issues') }}
+    <p class="hint" style="max-width:62ch">{{ t('iss.intro') }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn accent" href="/issues/new">{{ t('iss.new') }}</a>
+  </div>
+</div>
+
+<form method="get" action="/issues" class="filterbar">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ t('action.search') }}">
+  <select name="make">
+    <option value="">{{ t('iss.all_makes') }}</option>
+    {% for m in makes %}
+      <option value="{{ m }}" {% if m == make %}selected{% endif %}>{{ m }}</option>
+    {% endfor %}
+  </select>
+  <div class="check">
+    <input type="checkbox" id="f_inactive" name="inactive" value="1" {% if inactive %}checked{% endif %}>
+    <label for="f_inactive">{{ t('iss.show_retired') }}</label>
+  </div>
+  <button class="btn" type="submit">{{ t('action.search') }}</button>
+  {#
+    Only when something is actually filtered. A Clear button on an unfiltered
+    list is a button that does nothing, and people learn to ignore the row it
+    sits in.
+  #}
+  {% if q or make or inactive %}
+    <a class="btn link" href="/issues">{{ t('action.clear') }}</a>
+  {% endif %}
+</form>
+
+{% if issues %}
+  <table class="ledger">
+    <thead>
+      <tr>
+        {% set keep = {'q': q, 'make': make, 'inactive': inactive} %}
+        {{ sort_th('make',     t('iss.make'), extra=keep) }}
+        {{ sort_th('title',    t('iss.fault'), extra=keep) }}
+        {{ sort_th('severity', t('iss.severity'), extra=keep) }}
+        <th class="num">{{ t('iss.seen') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for issue in issues %}
+        <tr {% if not issue['is_active'] %}class="muted"{% endif %}>
+          <td>
+            <strong>{{ issue['make'] }}</strong>
+            {% if issue['model'] %}<div class="sub">{{ issue['model'] }}</div>{% endif %}
+            {% if issue['engine'] or issue['year_from'] %}
+              <div class="sub">
+                {{ issue['engine'] }}
+                {% if issue['year_from'] %}
+                  {{ issue['year_from'] }}{% if issue['year_to'] %}–{{ issue['year_to'] }}{% endif %}
+                {% endif %}
+              </div>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ loc(issue, 'title_en') }}</strong>
+            {% if loc(issue, 'symptoms_en') %}
+              <div class="sub">{{ loc(issue, 'symptoms_en') }}</div>
+            {% endif %}
+            {% if loc(issue, 'check_en') %}
+              <div class="sub checkline">{{ t('iss.check') }}: {{ loc(issue, 'check_en') }}</div>
+            {% endif %}
+          </td>
+          <td><span class="pill sev-{{ issue['severity'] }}">{{ t('iss.sev_' ~ issue['severity']) }}</span></td>
+          <td class="num">{{ issue['case_count'] or '—' }}</td>
+          <td class="row-actions">
+            <a class="btn small" href="/issues/{{ issue['id'] }}/edit">{{ t('action.edit') }}</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <div class="empty">
+    <p>{{ t('iss.none') }}</p>
+    <a class="btn accent" href="/issues/new">{{ t('iss.new') }}</a>
+  </div>
+{% endif %}
+{% endblock %}

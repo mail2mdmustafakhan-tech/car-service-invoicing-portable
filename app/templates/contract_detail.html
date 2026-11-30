@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, delete_form with context %}
+{% block title %}{{ order['contract_no'] }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb"><a href="/contracts">{{ t('con.title') }}</a></div>
+
+<div class="pagehead">
+  <div>
+    <h1>{{ order['contract_no'] }} {{ pill(order['status']) }}</h1>
+    <div class="breadcrumb">
+      {{ order['date_in'] }} —
+      <a href="/customers/{{ order['customer_id'] }}">{{ loc(order, 'customer_name') }}</a>
+      {% if order['vehicle_plate'] %}
+        — <a href="/vehicles/{{ order['vehicle_id'] }}">{{ order['vehicle_plate'] }}</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/contracts/{{ order['id'] }}/print" target="_blank">{{ t('action.print') }}</a>
+    {% if PDF_AVAILABLE %}
+      <a class="btn" href="/contracts/{{ order['id'] }}/pdf" target="_blank">{{ t('action.download_pdf') }}</a>
+    {% endif %}
+    {% if not order['invoice_id'] %}
+      <a class="btn" href="/contracts/{{ order['id'] }}/edit">{{ t('action.edit') }}</a>
+    {% endif %}
+    {% if order['status'] in ('open', 'completed') %}
+      <form method="post" action="/contracts/{{ order['id'] }}/invoice">
+        <button class="btn accent" type="submit">{{ t('con.to_invoice') }}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if order['invoice_id'] %}
+  <div class="flash">
+    {{ t('con.invoiced_as') }}
+    <a href="/invoices/{{ order['invoice_id'] }}">{{ order['invoice_no'] }}</a>
+  </div>
+{% elif order['status'] == 'cancelled' %}
+  <div class="flash error">{{ t('status.cancelled') }}</div>
+{% elif not order['customer_signed'] %}
+  <div class="flash error">
+    {{ t('con.not_signed') }} —
+    <a href="/contracts/{{ order['id'] }}/print" target="_blank">{{ t('action.print') }}</a>
+  </div>
+{% endif %}
+
+<div class="figures">
+  <div class="figure">
+    <div class="value">{{ m(totals.total_minor) }}</div>
+    <div class="label">{{ t('con.estimate_total') }}</div>
+    <div class="sub">{{ t('con.estimate_note') }}</div>
+  </div>
+  <div class="figure">
+    <div class="value">{{ m(totals.labour_minor) }}</div>
+    <div class="label">{{ t('con.labour_estimate') }}</div>
+    <div class="sub">{{ items | length }}</div>
+  </div>
+  <div class="figure">
+    <div class="value">{{ m(totals.parts_minor) }}</div>
+    <div class="label">{{ t('con.parts_estimate') }}</div>
+    <div class="sub">{{ parts | length }}</div>
+  </div>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('con.details') }}</h2></div>
+    <div class="panel-body">
+      <dl class="facts">
+        <dt>{{ t('con.date_in') }}</dt><dd>{{ order['date_in'] }}</dd>
+        {% if order['expected_date_out'] %}
+          <dt>{{ t('con.date_out') }}</dt><dd>{{ order['expected_date_out'] }}</dd>
+        {% endif %}
+        {% if order['odometer'] %}
+          <dt>{{ t('con.odometer') }}</dt><dd>{{ '{:,}'.format(order['odometer']) }} km</dd>
+        {% endif %}
+        {% if order['car_code'] %}<dt>{{ t('con.car_code') }}</dt><dd>{{ order['car_code'] }}</dd>{% endif %}
+        {% if order['vehicle_vin'] %}<dt>{{ t('veh.vin') }}</dt><dd>{{ order['vehicle_vin'] }}</dd>{% endif %}
+        {% if order['technician_name'] %}
+          <dt>{{ t('con.technician') }}</dt><dd>{{ order['technician_name'] }}</dd>
+        {% endif %}
+        <dt>{{ t('con.signed') }}</dt>
+        <dd>{% if order['customer_signed'] %}{{ order['signed_on'] or t('con.signed') }}{% else %}{{ t('con.not_signed') }}{% endif %}</dd>
+      </dl>
+
+      {% if order['damage_notes'] %}
+        <h3 style="margin-block-start:var(--space-4)">{{ t('con.damage_notes') }}</h3>
+        <p style="white-space:pre-wrap;margin-block:var(--space-2) 0">{{ order['damage_notes'] }}</p>
+      {% endif %}
+      {% if order['notes'] %}
+        <h3 style="margin-block-start:var(--space-4)">{{ t('inv.notes') }}</h3>
+        <p style="white-space:pre-wrap;margin-block:var(--space-2) 0">{{ order['notes'] }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('con.signed') }}</h2></div>
+    <div class="panel-body">
+      <p class="hint" style="margin-block-start:0">
+        {{ 'Print the contract, have the customer sign it, then record it here.'
+           if lang == 'en' else 'اطبع العقد ووقّعه مع العميل ثم سجّل ذلك هنا.' }}
+      </p>
+      <form method="post" action="/contracts/{{ order['id'] }}/sign">
+        <input type="hidden" name="signed" value="{{ 0 if order['customer_signed'] else 1 }}">
+        <button class="btn {{ '' if order['customer_signed'] else 'accent' }}" type="submit">
+          {{ t('con.mark_unsigned') if order['customer_signed'] else t('con.mark_signed') }}
+        </button>
+      </form>
+
+      {% if order['status'] in ('open', 'completed') %}
+      <div class="formactions">
+        {% if order['status'] == 'open' %}
+          <form method="post" action="/contracts/{{ order['id'] }}/status">
+            <input type="hidden" name="status" value="completed">
+            <button class="btn small" type="submit">{{ t('con.mark_completed') }}</button>
+          </form>
+        {% else %}
+          <form method="post" action="/contracts/{{ order['id'] }}/status">
+            <input type="hidden" name="status" value="open">
+            <button class="btn small" type="submit">{{ t('con.reopen') }}</button>
+          </form>
+        {% endif %}
+        <form method="post" action="/contracts/{{ order['id'] }}/status"
+              onsubmit="return confirm('{{ t('action.confirm_delete') }}')">
+          <input type="hidden" name="status" value="cancelled">
+          <button class="btn danger small" type="submit">{{ t('con.cancel_job') }}</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('con.repairs_requested') }}</h2></div>
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th style="width:36px">#</th>
+          <th>{{ t('con.repairs') }}</th>
+          <th>{{ t('con.remarks') }}</th>
+          <th class="num">{{ t('con.expenses') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="secondary">{{ item['line_no'] }}</td>
+          <td>{{ loc(item, 'description') }}</td>
+          <td class="secondary">{{ item['technician_remarks'] or '—' }}</td>
+          <td class="num">{% if item['expense_minor'] %}{{ m(item['expense_minor']) }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('con.parts') }}</h2></div>
+  {% if parts %}
+    <div class="panel-body tight scrollx">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>{{ t('con.part_number') }}</th>
+            <th>{{ t('con.part_name') }}</th>
+            <th>{{ t('con.sourced') }}</th>
+            <th class="num">{{ t('inv.qty') }}</th>
+            <th class="num">{{ t('inv.unit_price') }}</th>
+            <th class="num">{{ t('inv.line_total') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in parts %}
+          <tr>
+            <td class="tight secondary">{{ p['part_number'] or '—' }}</td>
+            <td>{{ loc(p, 'description') }}</td>
+            <td class="tight secondary">
+              {{ opt_label('sources', p['source'] or 'own_stock') }}
+            </td>
+            <td class="num">{{ fmt_qty(p['qty_milli']) }}</td>
+            <td class="num">{{ m(p['unit_price_minor']) }}</td>
+            <td class="num">{{ m(p['line_total_minor']) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty"><p>{{ t('con.no_parts') }}</p></div>
+  {% endif %}
+</section>
+
+{% if not order['invoice_id'] %}
+<section class="panel">
+  <div class="panel-body">
+    <div class="row-actions" style="justify-content:flex-start">
+      {{ delete_form('/contracts/' ~ order['id'] ~ '/delete', t('action.delete'), t('action.confirm_delete')) }}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ---- Known faults ---------------------------------------------------------
+   Recording that a known fault was considered is worth as much as recording
+   that it was found: "we checked the chain guides and they were fine" is the
+   answer to a question somebody will ask in a year. Whether it reaches the
+   customer's copy is a separate decision, which is what the tick is for. #}
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('iss.attached') }}</h2></div>
+  <div class="panel-body">
+    {% if order_issues %}
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>{{ t('iss.fault') }}</th>
+            <th>{{ t('iss.outcome') }}</th>
+            <th>{{ t('iss.note') }}</th>
+            <th>{{ t('iss.show_on_print') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for link in order_issues %}
+            <tr>
+              <td>
+                <strong>{{ loc(link, 'title_en') }}</strong>
+                <div class="sub">{{ link['make'] }}{% if link['model'] %} — {{ link['model'] }}{% endif %}</div>
+              </td>
+              <td><span class="pill">{{ t('iss.out_' ~ link['outcome']) }}</span></td>
+              <td>{{ link['note'] or '—' }}</td>
+              <td>{{ '✓' if link['show_on_print'] else '—' }}</td>
+              <td class="row-actions">
+                <form method="post" action="/contract-issues/{{ link['id'] }}/delete">
+                  <button class="btn small danger" type="submit">{{ t('action.remove') }}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="hint">{{ t('iss.none_attached') }}</p>
+    {% endif %}
+
+    <form method="post" action="/contracts/{{ order['id'] }}/issues" class="uploadrow"
+          style="margin-block-start:var(--space-4)">
+      <div class="field" style="flex:2 1 280px">
+        <label for="f_known_issue">{{ t('iss.attach') }}</label>
+        <select id="f_known_issue" name="known_issue_id" required>
+          <option value="">—</option>
+          {% for issue in known_issues %}
+            <option value="{{ issue['id'] }}">{{ issue['make'] }} — {{ loc(issue, 'title_en') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f_outcome">{{ t('iss.outcome') }}</label>
+        <select id="f_outcome" name="outcome">
+          {% for o in ['suspected', 'confirmed', 'ruled_out', 'repaired'] %}
+            <option value="{{ o }}">{{ t('iss.out_' ~ o) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="flex:2 1 220px">
+        <label for="f_issue_note">{{ t('iss.note') }}</label>
+        <input type="text" id="f_issue_note" name="note">
+      </div>
+      <div class="field">
+        <div class="check">
+          <input type="checkbox" id="f_show_on_print" name="show_on_print" value="1" checked>
+          <label for="f_show_on_print">{{ t('iss.show_on_print') }}</label>
+        </div>
+      </div>
+      <button class="btn" type="submit">{{ t('action.add') }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

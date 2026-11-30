@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_sortable.html" import sort_th with context %}
+{% from "_counts.html" import countline with context %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('cat.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('cat.title') }}</h1>
+    {{ countline(counts_for('catalog'), 'count.catalog') }}
+  </div>
+  <div class="actions">
+    <a class="btn" href="/catalog/import">{{ t('iimp.title') }}</a>
+    <a class="btn accent" href="/catalog/new">{{ t('cat.new') }}</a>
+  </div>
+</div>
+
+<p class="hint" style="margin-block:0 var(--space-4);color:var(--ink-faint)">{{ t('cat.hint') }}</p>
+
+<form class="toolbar" method="get" action="/catalog">
+  <input class="grow" type="search" name="q" value="{{ q }}"
+         placeholder="{{ t('action.search') }}" aria-label="{{ t('action.search') }}">
+  <select name="kind" aria-label="{{ t('cat.kind') }}">
+    <option value="">{{ t('status.all') }}</option>
+    <option value="service" {% if kind == 'service' %}selected{% endif %}>{{ t('cat.kind_service') }}</option>
+    <option value="part"    {% if kind == 'part' %}selected{% endif %}>{{ t('cat.kind_part') }}</option>
+  </select>
+  <div class="check">
+    <input type="checkbox" id="inactive" name="inactive" value="1" {% if inactive %}checked{% endif %}>
+    <label for="inactive">{{ t('cust.show_inactive') }}</label>
+  </div>
+  <button class="btn" type="submit">{{ t('action.search') }}</button>
+  {% if q or kind or inactive %}<a class="btn link" href="/catalog">{{ t('action.clear') }}</a>{% endif %}
+</form>
+
+{# The whole table is one form. Ticking rows and pressing the single
+   button at the top acts on all of them at once -- which beats a Delete
+   button on every row when the job in hand is tidying up an imported
+   list of seventy. #}
+<form method="post" action="/catalog/bulk-delete" data-bulk
+      data-confirm="{{ t('cat.confirm_retire_n') if settings['protect_records'] else t('cat.confirm_delete_n') }}">
+<div class="panel">
+  {% if items %}
+  {# Shown only once something is ticked: a disabled button sitting over
+     every list, all day, teaches people not to look at the row it is in.
+     Without JavaScript it is simply always there, which still works. #}
+  <div class="bulkbar" data-bulk-bar hidden>
+    <span data-bulk-count class="secondary"
+          data-template="{{ t('cat.selected_n') }}"></span>
+    <button class="btn {{ '' if settings['protect_records'] else 'danger' }} small" type="submit">
+      {{ t('act.retire') if settings['protect_records'] else t('action.delete') }}
+    </button>
+  </div>
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th class="pick">
+            <input type="checkbox" data-bulk-all
+                   aria-label="{{ t('cat.select_all') }}"
+                   title="{{ t('cat.select_all') }}">
+          </th>
+          {% set keep = {'q': q, 'kind': kind, 'inactive': inactive} %}
+          {{ sort_th('name', t('cat.name_en'), extra=keep) }}
+          {{ sort_th('kind', t('cat.kind'), extra=keep) }}
+          <th>{{ t('cat.code') }}</th>
+          <th>{{ t('cat.unit') }}</th>
+          {{ sort_th('price', t('cat.unit_price'), numeric=True, extra=keep) }}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td class="pick">
+            <input type="checkbox" name="ids" value="{{ i['id'] }}"
+                   aria-label="{{ t('cat.select_row') }}">
+          </td>
+          <td>
+            {{ i['name_en'] }}
+            {% if not i['is_active'] %}<span class="pill draft">{{ t('cust.inactive') }}</span>{% endif %}
+            {% if i['name_ar'] %}<div class="secondary" dir="rtl">{{ i['name_ar'] }}</div>{% endif %}
+          </td>
+          <td class="tight">{{ t('cat.kind_service') if i['kind'] == 'service' else t('cat.kind_part') }}</td>
+          <td class="tight secondary">{{ i['code'] or '—' }}</td>
+          <td class="tight secondary">{{ t('cat.unit_' ~ i['unit']) }}</td>
+          <td class="num">{{ m(i['unit_price_minor']) }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn small" href="/catalog/{{ i['id'] }}/edit">{{ t('action.edit') }}</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, request) }}
+  {% else %}
+  <div class="empty">
+    <p>{{ t('cat.none') if not q else t('msg.no_results') }}</p>
+    <a class="btn primary" href="/catalog/new">{{ t('cat.new') }}</a>
+  </div>
+  {% endif %}
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static('js/bulk-select.js') }}"></script>
+{% endblock %}

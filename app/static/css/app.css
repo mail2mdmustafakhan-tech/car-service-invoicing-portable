@@ -1,0 +1,2079 @@
+/* ==========================================================================
+   Car Service Invoicing -- interface styles
+   ==========================================================================
+
+   Two things shape every decision in this file:
+
+   1. This is a LEDGER, not a dashboard. The people using it are at a front
+      desk with a customer waiting. Money figures are the loudest thing on
+      the page, set in tabular figures so columns of numbers line up; tables
+      are ruled with hairlines rather than wrapped in cards.
+
+   2. It has to work in Arabic. So there is no `left` or `right` anywhere --
+      only the logical equivalents (`inline-start`, `inline-end`, `start`,
+      `end`). Setting `dir="rtl"` on <html> mirrors the whole interface with
+      no extra stylesheet.
+
+   No build step, no framework. Edit this file and refresh the page.
+   ========================================================================== */
+
+:root {
+    /* Which way round the browser should draw the things it draws itself:
+       the arrow on a dropdown, the calendar on a date field, scrollbars,
+       and the list a dropdown opens.
+
+       Without this the browser assumes a light page whatever our colours
+       say, so in the dark theme it drew a dark arrow on a dark box. Chrome
+       happens to tint the arrow with the text colour and got away with it;
+       Safari does not, which is why this was reported from a phone and not
+       from the office PC. Reported, reproduced on the cause rather than on
+       the symptom, and fixed here.
+
+       One line per theme, and it governs every native control at once --
+       the alternative is drawing our own arrow on every dropdown and
+       chasing the date picker separately. */
+    color-scheme: light;
+
+    /* Ink and paper: cool slate rather than warm black, so the amber accent
+       below reads as a deliberate signal and not as decoration. */
+    --ink:          #16202b;
+    --ink-soft:     #4a5a6a;
+    /* Raised from #7c8a98, which was 3.53:1 on white -- under AA for
+       normal text, and this token carries every hint, the secondary
+       column in every table and the whole footer. 5.63:1 now, which
+       also leaves the watermark room to pass over it. */
+    --ink-faint:    #5b6977;
+    --paper:        #f6f7f9;
+    --surface:      #ffffff;
+    --rule:         #dce1e6;
+    --rule-strong:  #b9c2cb;
+
+    /* Workshop amber. Reserved for two things only: money still owed, and
+       the one primary action on a page. Using it anywhere else would cost it
+       its meaning. */
+    --amber:        #b4740a;
+    --amber-soft:   #fdf4e3;
+    --amber-rule:   #e8c98a;
+
+    --paid:         #0f6b4f;
+    --paid-soft:    #e8f4ef;
+    --void:         #a4262c;
+    --void-soft:    #fbecec;
+    --draft:        #5a6876;
+    --draft-soft:   #eef1f4;
+
+    --focus:        #2563eb;
+
+    /* Deeper inks for text sitting on the soft tints above, and the hairline
+       and hover values the tints need. Separated out because dark has to
+       answer each of them differently -- a wash that works on white is a
+       glow on charcoal. */
+    --paid-ink:     #0b4c38;
+    --paid-rule:    #bcdfd1;
+    --void-ink:     #7d1d22;
+    --void-rule:    #ecc3c5;
+    --draft-rule:   #d5dbe1;
+    --amber-deep:   #9c6408;
+    /* Text sitting ON the amber button. White here; on the dark theme the
+       amber itself lightens, so white would wash out and the ink flips. */
+    --on-amber:     #ffffff;
+    --row-hover:    #fafbfc;
+
+    /* Charts. The bars ask nobody to tell colours apart: the largest row is
+       the accent and every other row is one quiet tone, which is what makes
+       the answer the thing the eye lands on. The track has to stay lighter
+       than the quiet tone or a small bar disappears into it -- which is
+       exactly how the old five-step ramp failed. */
+    --chart-bar:    #9db4c9;
+    --chart-top:    #24306b;
+    --chart-track:  #eef1f4;
+    --chart-line:   #1f4d7a;
+    --chart-fill:   #dce7f2;
+
+    /* Slice colours for the donut -- the one chart that does ask. A fixed
+       order, never cycled, checked for colour-vision separation and for
+       contrast against this surface. Three of them sit under 3:1 here,
+       which is why every slice carries its name, figure and share in the
+       legend rather than relying on the colour. */
+    --slice-1: #2a78d6;
+    --slice-2: #eb6834;
+    --slice-3: #1baf7a;
+    --slice-4: #eda100;
+    --slice-5: #e87ba4;
+    --slice-6: #008300;
+    --btn-hover:    #f1f3f5;
+
+    /* A little more colour than the ledger started with, but kept to the
+       places where colour carries information: the section a figure belongs
+       to. Each is a tint and an ink that pass contrast on both papers. */
+    --accent:       #24306b;   /* the navy of the ARC roundel */
+    --accent-soft:  #eef1fb;
+    --accent-ink:   #2c3a7d;
+    --info:         #1d6a8c;
+    --info-soft:    #e6f3f8;
+    --plum:         #6b3f7a;
+    --plum-soft:    #f4ecf7;
+    --teal:         #0f6b63;
+    --teal-soft:    #e6f4f2;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+
+    --radius:    4px;
+    --radius-lg: 6px;
+
+    /* One family, in both scripts. The Arabic stack is listed first for the
+       Arabic faces so Arabic text gets a proper face rather than a fallback
+       with clipped diacritics. */
+    --font: "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans Arabic",
+            "Noto Kufi Arabic", "Dubai", Tahoma, "Helvetica Neue", Arial, sans-serif;
+
+    --shadow-raised: 0 1px 2px rgba(22, 32, 43, 0.06),
+                     0 8px 24px -12px rgba(22, 32, 43, 0.18);
+}
+
+/* ==========================================================================
+   Dark
+   ==========================================================================
+
+   Every colour in this application comes from the tokens above, so the dark
+   theme is those same tokens given different values -- not a second
+   stylesheet to keep in step with the first.
+
+   It is not the light theme inverted. Pure white on pure black glares in a
+   lit workshop and makes thin rules disappear, so the paper is a soft
+   charcoal, the ink is just short of white, and the status tints are
+   rebuilt as dark washes rather than lightened: a pale green panel that
+   worked on white becomes a glowing block on charcoal.
+
+   The amber stays amber. It means money owed, and a colour that means
+   something cannot change meaning with the lights.
+   ========================================================================== */
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --ink:          #e8edf2;
+    --ink-soft:     #a8b5c2;
+    /* 4.55:1 before: it cleared AA by a hair and stopped clearing it
+       the moment anything was laid over it. 5.66:1 now. */
+    --ink-faint:    #8c9baa;
+    --paper:        #11161c;
+    --surface:      #1a212a;
+    --rule:         #2b3642;
+    --rule-strong:  #3e4b59;
+
+    --amber:        #e0a23c;
+    --amber-soft:   #33280f;
+    --amber-rule:   #6b5120;
+
+    --paid:         #4cc39a;
+    --paid-soft:    #10322a;
+    --void:         #f08b8f;
+    --void-soft:    #3a1e20;
+    --draft:        #9aa7b4;
+    --draft-soft:   #242d37;
+
+    --focus:        #6ea8fe;
+
+    --accent:       #8fa3e8;
+    --accent-soft:  #1d2440;
+    --accent-ink:   #a9b8ef;
+    --info:         #6dc0dd;
+    --info-soft:    #152b34;
+    --plum:         #c49ad4;
+    --plum-soft:    #2b1e31;
+    --teal:         #5cc3b8;
+    --teal-soft:    #12302d;
+
+    --paid-ink:     #8fe0c2;
+    --paid-rule:    #1d5244;
+    --void-ink:     #f5b4b7;
+    --void-rule:    #5c2e31;
+    --draft-rule:   #353f4b;
+    --amber-deep:   #f0b659;
+    --on-amber:     #1a1203;
+    --row-hover:    #212a34;
+
+    /* Charts, stepped for the dark surface rather than lightened from the
+       light values. The whole analytics section used to render as an empty
+       rectangle here, because the chart colours were hex literals chosen
+       against white and were being drawn near-black on near-black. */
+    --chart-bar:    #5b728c;
+    --chart-top:    #8fa3e8;
+    --chart-track:  #232c37;
+    --chart-line:   #8fa3e8;
+    --chart-fill:   #1d2440;
+
+    /* The same eight hues stepped for this surface, not an automatic flip.
+       All six clear 3:1 against the dark card. */
+    --slice-1: #3987e5;
+    --slice-2: #d95926;
+    --slice-3: #199e70;
+    --slice-4: #c98500;
+    --slice-5: #d55181;
+    --slice-6: #0ca30c;
+    --btn-hover:    #273140;
+
+    /* On a dark surface a drop shadow is invisible; depth has to come from
+       the surface being lighter than the paper, plus a hairline. */
+    --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4),
+                     0 8px 24px -12px rgba(0, 0, 0, 0.6);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.55;
+    /* The page is a column: bar, content, ribbon. The content is the part
+       that stretches, so on a short page -- an empty list, a one-line form
+       -- the ribbon is pushed down to the bottom of the window instead of
+       sitting wherever the content happened to stop. On a long page nothing
+       here applies and it simply follows the content off the bottom.
+
+       Without this the ribbon lands at a different height on every screen,
+       which reads as the page jumping as you move between sections. */
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Every figure in this application is a column of money or a quantity, so
+   tabular figures are the default rather than an opt-in. */
+input, select, textarea, button, table { font: inherit; }
+.num, td.num, th.num, .money, input[type="number"] {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+bdi { unicode-bidi: plaintext; }
+
+a { color: var(--focus); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.011em; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.125rem; }
+h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   Top bar
+   -------------------------------------------------------------------------- */
+
+.topbar {
+    /* A wider sweep than before, moving through the navy of the ARC roundel
+       and back down. Still dark enough everywhere that white text keeps its
+       contrast -- a gradient that forces the eye to work on half the bar is
+       decoration bought at the reader's expense. */
+    background:
+        radial-gradient(120% 180% at 18% -40%, rgba(96, 124, 214, 0.22), transparent 62%),
+        linear-gradient(104deg, #0e1623 0%, #1a2748 34%, #24306b 58%, #16213c 82%, #101827 100%);
+    color: #fff;
+    border-block-end: 3px solid var(--amber);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
+                inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* ---- Row one: who this is ------------------------------------------------
+   The name had been sharing a line with ten sections and losing, truncating
+   on every laptop in the workshop. On a row of its own it is shown in full
+   at every width, with no ellipsis and no tooltip needed to read it. */
+.topbar-brand {
+    max-width: 1540px;
+    margin-inline: auto;
+    padding: var(--space-3) var(--space-5) var(--space-2);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+.brandmark {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #fff;
+    margin-inline-end: auto;
+    min-width: 0;
+}
+.brandmark:hover { text-decoration: none; opacity: 0.9; }
+/* Logos are usually dark ink, which would disappear against the dark bar,
+   so the image sits on a white chip. */
+.brandmark img {
+    height: 65px;
+    width: auto;
+    max-width: 84px;
+    flex: none;
+    background: #fff;
+    border-radius: 7px;
+    padding: 5px;
+    object-fit: contain;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+}
+.brandtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wordmark {
+    color: #fff;
+    font-weight: 600;
+    font-size: 1.32rem;
+    line-height: 1.25;
+    letter-spacing: 0.005em;
+    /* Wraps rather than truncates. A business name is not a menu item: the
+       whole of it matters, and a second line costs less than an ellipsis. */
+}
+.tagline {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 0.78rem;
+    line-height: 1.3;
+    font-weight: 400;
+}
+.topbar-tools { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+
+.themetoggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+.themetoggle:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+/* One button, two faces: it shows the thing you would be switching TO, so
+   the moon means "go dark" rather than "you are dark". */
+.theme-ico { display: none; line-height: 0; }
+.theme-ico-moon { display: inline-flex; }
+[data-theme="dark"] .theme-ico-moon { display: none; }
+[data-theme="dark"] .theme-ico-sun { display: inline-flex; }
+
+.langswitch { display: flex; gap: 2px; align-items: center; flex: none; }
+.langswitch a {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.86rem;
+    padding: 6px var(--space-3);
+    border-radius: 999px;
+}
+.langswitch a:hover { background: rgba(255,255,255,0.12); color: #fff; text-decoration: none; }
+.langswitch a.active { color: var(--ink); background: var(--amber-rule); font-weight: 600; }
+
+/* ---- Row two: where you can go ------------------------------------------
+   The sections now have the full width of the screen to themselves, so they
+   fit without shrinking at any laptop size. */
+.topnav {
+    max-width: 1540px;
+    margin-inline: auto;
+    padding: 0 var(--space-5) var(--space-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    row-gap: 4px;
+}
+.topnav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: rgba(255, 255, 255, 0.72);
+    padding: 8px var(--space-3);
+    border-radius: 999px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+/* The icon is a second label, never the only one -- it rides at the opacity
+   of the text beside it so it never looks like the selected item. */
+.topnav a .ico { flex: none; opacity: 0.85; }
+.topnav a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; text-decoration: none; }
+.topnav a[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.topnav a[aria-current="page"] .ico { opacity: 1; }
+
+/* Narrow screens. The sections wrap on their own (the row is flex-wrap by
+   default now), so all that is left to do is tighten them a little and drop
+   the tagline, which is the least load-bearing thing on the bar. */
+@media (max-width: 1100px) {
+    .topnav a { padding-inline: var(--space-2); font-size: 0.86rem; gap: 5px; }
+    .topbar-brand { padding-inline: var(--space-4); }
+    .topnav { padding-inline: var(--space-4); }
+}
+@media (max-width: 720px) {
+    .tagline { display: none; }
+    .brandmark img { height: 48px; }
+    .wordmark { font-size: 1.1rem; }
+}
+
+/* --------------------------------------------------------------------------
+   Page shell
+   -------------------------------------------------------------------------- */
+
+.container {
+    max-width: 1140px;
+    margin-inline: auto;
+    padding: var(--space-6) var(--space-5) var(--space-7);
+}
+
+.pagehead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-block-end: var(--space-5);
+}
+.pagehead .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+.breadcrumb {
+    font-size: 0.85rem;
+    color: var(--ink-faint);
+    margin-block-end: var(--space-2);
+}
+.breadcrumb a { color: var(--ink-soft); }
+
+/* --------------------------------------------------------------------------
+   Messages. The start-edge rule carries the meaning, so these need no icon.
+   -------------------------------------------------------------------------- */
+
+.flash {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius);
+    border-inline-start: 3px solid var(--paid);
+    background: var(--paid-soft);
+    color: var(--paid-ink);
+    margin-block-end: var(--space-5);
+}
+.flash.error {
+    border-inline-start-color: var(--void);
+    background: var(--void-soft);
+    color: var(--void-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Panels and tables
+   -------------------------------------------------------------------------- */
+
+.panel {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    margin-block-end: var(--space-5);
+}
+
+.panel-head {
+    padding: var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+.panel-body { padding: var(--space-4); }
+.panel-body.tight { padding: 0; }
+
+table.ledger {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+table.ledger th {
+    text-align: start;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--rule-strong);
+    white-space: nowrap;
+}
+
+table.ledger td {
+    padding: var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--rule);
+    vertical-align: middle;
+}
+
+table.ledger tbody tr:last-child td { border-block-end: 0; }
+table.ledger tbody tr:hover { background: var(--row-hover); }
+
+table.ledger th.num, table.ledger td.num { text-align: end; }
+table.ledger td.tight { white-space: nowrap; }
+table.ledger .secondary { color: var(--ink-faint); font-size: 0.85rem; }
+
+/* A customer name, a plate or a note may be Arabic or Latin whichever
+   language the interface is in. `plaintext` lets each value order itself by
+   its own first strong character -- so "Riyadh Logistics Co." keeps its full
+   stop at the end on an Arabic page instead of having it jump to the front --
+   while the column's alignment still follows the interface direction. */
+table.ledger td,
+.facts dd,
+.figure .sub,
+.breadcrumb,
+.pagehead h1 { unicode-bidi: plaintext; }
+
+.row-actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+
+.empty {
+    padding: var(--space-7) var(--space-4);
+    text-align: center;
+    color: var(--ink-faint);
+}
+.empty p { margin: 0 0 var(--space-4); }
+
+/* --------------------------------------------------------------------------
+   Status pills. The colour is the information.
+   -------------------------------------------------------------------------- */
+
+.pill {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+.pill.draft          { background: var(--draft-soft); color: var(--draft); border-color: var(--draft-rule); }
+.pill.issued,
+.pill.unpaid         { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-rule); }
+.pill.partially_paid { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-rule); }
+.pill.paid           { background: var(--paid-soft); color: var(--paid); border-color: var(--paid-rule); }
+.pill.void           { background: var(--void-soft); color: var(--void); border-color: var(--void-rule); }
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.btn:hover { background: var(--btn-hover); text-decoration: none; }
+.btn:active { transform: translateY(1px); }
+
+.btn.primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+}
+.btn.primary:hover { background: var(--ink-soft); }
+
+.btn.accent {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--on-amber);
+}
+.btn.accent:hover { background: var(--amber-deep); }
+
+.btn.danger { color: var(--void); border-color: var(--void-rule); background: var(--surface); }
+.btn.danger:hover { background: var(--void-soft); }
+
+.btn.small { padding: var(--space-1) var(--space-2); font-size: 0.82rem; }
+.btn.link {
+    border: 0; background: none; padding: var(--space-1) 0;
+    color: var(--focus); font-size: 0.85rem;
+}
+.btn.link:hover { background: none; text-decoration: underline; }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* --------------------------------------------------------------------------
+   Forms
+   -------------------------------------------------------------------------- */
+
+.field { margin-block-end: var(--space-4); }
+.field label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin-block-end: var(--space-1);
+}
+.field .hint {
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    margin-block-start: var(--space-1);
+}
+
+input[type="text"], input[type="email"], input[type="date"],
+input[type="number"], input[type="search"], select, textarea {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+}
+/* The dropdown arrow is drawn here rather than by the browser.
+
+   Chrome anchors its own arrow to the border box and ignores
+   padding-right entirely, so it sits about 4px off the edge while the
+   text on the other side sits at 12px -- lopsided, and not adjustable.
+   Drawing it means the gap is ours to choose, it is the same in every
+   browser, and it follows the theme explicitly instead of depending on
+   the browser inferring a colour from `color-scheme` (which is what it
+   got wrong on iOS in dark mode).
+
+   Two data URIs rather than one, because a data URI cannot take
+   `currentColor`. The two values are the --ink-soft of each theme; if
+   that token moves, these move with it. */
+select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: var(--space-6);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%234a5a6a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right var(--space-3) center;
+    background-size: 12px 8px;
+}
+[dir="rtl"] select { background-position: left var(--space-3) center; }
+[data-theme="dark"] select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23a8b5c2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+}
+/* A multi-line select has no arrow to draw. */
+select[multiple], select[size]:not([size="1"]) {
+    appearance: auto;
+    -webkit-appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--space-3);
+}
+
+input:hover, select:hover, textarea:hover { border-color: var(--ink-faint); }
+textarea { min-height: 72px; resize: vertical; }
+
+.check { display: flex; align-items: center; gap: var(--space-2); }
+.check input { width: auto; margin: 0; }
+.check label { margin: 0; font-weight: 500; color: var(--ink); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-5); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 var(--space-5); }
+.span-2 { grid-column: span 2; }
+
+.formactions {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--rule);
+    margin-block-start: var(--space-2);
+}
+.formactions .spacer { margin-inline-start: auto; }
+
+.toolbar {
+    display: flex;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block-end: var(--space-5);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+}
+.toolbar input[type="search"], .toolbar select { width: auto; min-width: 140px; }
+/* Capped, so the search box does not push the filters and the Apply button
+   onto rows of their own on a wide screen. */
+.toolbar .grow { flex: 1 1 220px; max-width: 340px; }
+
+/* --------------------------------------------------------------------------
+   Dashboard figures. Ledger totals, not KPI cards: the number sits on a
+   rule with its label beneath, the way a column total does on paper.
+   -------------------------------------------------------------------------- */
+
+.figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--space-5);
+    margin-block-end: var(--space-6);
+}
+
+.figure { border-block-start: 2px solid var(--ink); padding-block-start: var(--space-3); }
+.figure .value {
+    font-size: 1.75rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+.figure .label { font-size: 0.82rem; color: var(--ink-soft); margin-block-start: var(--space-1); }
+.figure .sub { font-size: 0.78rem; color: var(--ink-faint); }
+.figure.owed { border-block-start-color: var(--amber); }
+.figure.owed .value { color: var(--amber); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+
+/* --------------------------------------------------------------------------
+   Definition lists, used for customer and vehicle details
+   -------------------------------------------------------------------------- */
+
+.facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); }
+.facts dt { font-size: 0.82rem; color: var(--ink-faint); white-space: nowrap; }
+.facts dd { margin: 0; }
+/* A subheading straight after a facts list needs air above it, or it reads
+   as another row of the list rather than the start of the next thing. */
+.facts + .subhead { margin-block-start: var(--space-5); }
+
+/* --------------------------------------------------------------------------
+   Invoice editor line table
+   -------------------------------------------------------------------------- */
+
+.linetable { width: 100%; border-collapse: collapse; }
+.linetable th {
+    text-align: start;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+    padding: var(--space-2) var(--space-2);
+    border-block-end: 1px solid var(--rule-strong);
+}
+.linetable th.num { text-align: end; }
+.linetable td { padding: var(--space-2) var(--space-2); border-block-end: 1px solid var(--rule); vertical-align: top; }
+.linetable input, .linetable select { padding: var(--space-1) var(--space-2); }
+.linetable select { padding-inline-end: var(--space-5); }
+.linetable .col-desc  { min-width: 190px; }
+.linetable .col-qty   { width: 86px; }
+.linetable .col-price { width: 128px; }
+.linetable .col-total { width: 118px; text-align: end; font-variant-numeric: tabular-nums; padding-block-start: 0.6rem; }
+.linetable .col-kill  { width: 40px; }
+.linetable input.num, .linetable .col-total { text-align: end; }
+
+.totals {
+    margin-inline-start: auto;
+    max-width: 340px;
+    margin-block-start: var(--space-5);
+}
+.totals .line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+    border-block-end: 1px solid var(--rule);
+}
+.totals .line span:last-child { font-variant-numeric: tabular-nums; }
+.totals .line.grand {
+    border-block-end: 0;
+    border-block-start: 2px solid var(--ink);
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-3);
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+.totals .line.owed { color: var(--amber); font-weight: 600; }
+
+/* The invoice's headline figure: what the customer owes right now. */
+.balance-hero {
+    border-block-start: 2px solid var(--amber);
+    padding-block-start: var(--space-3);
+}
+.balance-hero .value {
+    font-size: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    color: var(--amber);
+}
+.balance-hero.settled { border-block-start-color: var(--paid); }
+.balance-hero.settled .value { color: var(--paid); }
+.balance-hero .label { font-size: 0.85rem; color: var(--ink-soft); }
+
+/* --------------------------------------------------------------------------
+   Responsive. The front desk may be on a small monitor; tables scroll
+   sideways rather than collapsing, so column alignment is never lost.
+   -------------------------------------------------------------------------- */
+
+.scrollx { overflow-x: auto; }
+
+@media (max-width: 820px) {
+    .cols, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .span-2 { grid-column: auto; }
+    .container { padding: var(--space-5) var(--space-4) var(--space-6); }
+    .figure .value { font-size: 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+    .btn:active { transform: none; }
+}
+
+/* Anything marked this way exists only on paper, or only on screen. */
+.print-only { display: none; }
+
+/* --------------------------------------------------------------------------
+   Message language switch, on the estimate's send panel
+   --------------------------------------------------------------------------
+   Separate from the interface language switch in the top bar, and that is the
+   point: the workshop may work in Arabic and still need to send an English
+   quote. Styled as a quiet segmented control so it reads as a setting for the
+   message rather than as another way to change the whole screen.
+   -------------------------------------------------------------------------- */
+
+.msglang {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-end: var(--space-4);
+    flex-wrap: wrap;
+}
+.msglang-label {
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    margin-inline-end: var(--space-1);
+}
+.msglang-btn {
+    font: inherit;
+    font-size: 0.82rem;
+    padding: 3px var(--space-3);
+    border: 1px solid var(--rule-strong);
+    background: var(--surface);
+    color: var(--ink-soft);
+    border-radius: 999px;
+    cursor: pointer;
+}
+.msglang-btn:hover { border-color: var(--ink-faint); color: var(--ink); }
+.msglang-btn.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+    font-weight: 600;
+}
+
+/* Two backup downloads, side by side: one to restore from, one to read. */
+.backup-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-5);
+}
+.backup-option .hint { margin-block: var(--space-2) 0; }
+
+/* A value and the unit it is in, as one control: "50" + "%" or "50" + "SAR". */
+.input-pair { display: flex; gap: 0; }
+.input-pair input { border-start-end-radius: 0; border-end-end-radius: 0; flex: 1 1 auto; min-width: 0; }
+.input-pair select {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    margin-inline-start: -1px;
+    flex: none;
+    width: auto;
+    min-width: 5.5rem;
+}
+
+/* --------------------------------------------------------------------------
+   Part photographs
+   --------------------------------------------------------------------------
+   A small gallery at the counter, not a lightbox: the question being answered
+   is "is this the one?", and a thumbnail large enough to recognise a part
+   answers it without anyone having to click.
+   -------------------------------------------------------------------------- */
+
+.thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-4);
+    margin-block-end: var(--space-5);
+}
+.thumb {
+    margin: 0;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+}
+.thumb img {
+    display: block;
+    width: 100%;
+    height: 130px;
+    object-fit: cover;
+    background: var(--row-hover);
+}
+.thumb figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+}
+.thumb figcaption span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.uploadrow {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+.uploadrow .field { margin: 0; }
+
+/* Severity, as a quiet label rather than a traffic light: these are prompts
+   for a technician, not alarms, and a page of red pills stops meaning
+   anything by the third one. */
+.pill.sev-low    { background: var(--draft-soft); color: var(--ink-soft); }
+.pill.sev-medium { background: var(--amber-soft); color: var(--amber); }
+.pill.sev-high   { background: var(--void-soft); color: var(--void); }
+.checkline { color: var(--ink-soft); font-style: italic; }
+tr.muted td { opacity: 0.55; }
+
+
+/* --- Finger-sized controls ------------------------------------------------
+   For the tablet at the ramp.
+
+   Keyed on `pointer: coarse`, not on width. An iPad in landscape is 1180px
+   wide -- wider than the laptop this was built on -- and is still operated
+   with a thumb, so a width query would leave exactly the device that needs
+   this looking like a desktop. What matters is the pointer, and the browser
+   will say which it is.
+
+   The floor is 44px, which is what Apple asks for and close to Google's
+   48px. Measured before writing a line of this: on an iPad the checkboxes
+   were 13px, the buttons 30px, and the inspection sheet -- 37 text boxes and
+   39 dropdowns, the one screen somebody would actually hold while walking
+   round a car -- was the worst of the lot.
+
+   Only sizes change here. No layout is rearranged and nothing is hidden:
+   a tablet should be the same application, reachable by finger. */
+@media (pointer: coarse) {
+  /* A row of tick boxes is a column of targets to hit in sequence. */
+  th.pick input, td.pick input { width: 24px; height: 24px; }
+
+    input, select, textarea, .btn, button {
+        min-height: 44px;
+    }
+
+    /* Inside a line-item row, where several sit side by side. */
+    .line-desc, .line-qty, .line-price, .line-unit, .cond, .num {
+        min-height: 44px;
+    }
+
+    /* The inspection sheet's condition box squeezed to 56px on a portrait
+       tablet, which clips "Attention" to "Att". The sheet already scrolls
+       sideways in portrait -- it is 103px wider than the screen -- so the
+       choice is between a little more scrolling and a dropdown whose
+       options cannot be read. Readable wins; and in landscape, which is how
+       this screen is actually held at the ramp, the whole sheet fits with
+       nothing off-screen at all. */
+    select.cond { min-width: 92px; }
+
+    /* 16px or larger, or Safari zooms the whole page in when the field is
+       focused and leaves it zoomed. The usual fix is to forbid zooming,
+       which takes it away from people who need it; sizing the text properly
+       does not. */
+    input, select, textarea {
+        font-size: max(1rem, 16px);
+    }
+
+    /* A tick-box was 13px across. Nothing else here is as hard to hit, and
+       they carry some of the most consequential answers in the application
+       -- whether VAT is charged, whether a line is quoted. */
+    input[type="checkbox"], input[type="radio"] {
+        width: 24px;
+        height: 24px;
+        min-height: 24px;
+    }
+    /* The label comes with it, so the whole row is the target rather than
+       the box alone. */
+    .check {
+        min-height: 44px;
+        gap: var(--space-3);
+    }
+    .check label {
+        padding-block: var(--space-2);
+        cursor: pointer;
+    }
+
+    /* Links inside tables are text, and text is 19px tall. Padding the row
+       rather than the link keeps the table's shape. */
+    td a, th a, .sort-link {
+        display: inline-block;
+        padding-block: var(--space-2);
+    }
+
+    /* The rest of the links that are not buttons: the navigation tabs, the
+       language switch, the breadcrumb back up a level, and the small ones
+       under a field ("New customer"). Found by measuring rather than by
+       listing what seemed likely -- the breadcrumb was 16px and the one
+       under the customer picker 15px. */
+    .topnav a, .langswitch a, .breadcrumb a, .hint a {
+        display: inline-block;
+        padding-block: var(--space-2);
+        min-height: 44px;
+        line-height: 1.9;
+    }
+
+    /* Two taps' worth of separation between anything destructive and
+       anything ordinary. A mis-tap on a tablet is far likelier than a
+       mis-click. */
+    .formactions, .rowactions, .toolbar, .filterbar {
+        gap: var(--space-4);
+    }
+}
+
+
+/* The item code, sitting above the description it refers to. Small and
+   recessive: it is a reference somebody quotes back, not something to
+   read down the page. Monospaced so a column of them lines up and a
+   leading zero is unmistakably part of the code. */
+.line-code {
+  font-family: var(--mono, ui-monospace, "SFMono-Regular", Menlo, monospace);
+  font-size: 0.8em;
+  color: var(--ink-faint);
+  letter-spacing: 0.02em;
+}
+
+/* --- A panel's own padding floor ---------------------------------------
+   `.panel` deliberately has no padding: it comes from `.panel-head` and
+   `.panel-body`, so a table can span the full width and its row rules
+   can reach both borders. The cost is that anything dropped straight
+   into a panel -- a heading, a paragraph, a nav -- sits flush against
+   the border with nothing between them.
+
+   This is the floor for that case. `:where` keeps the specificity at
+   zero, so any component with padding of its own still wins and nothing
+   here is double-padded. Elements that are meant to reach the edge are
+   named out. */
+.panel > :where(h1, h2, h3, h4, p, ul, ol, dl, nav, form, section) {
+  padding-inline: var(--space-4);
+}
+.panel > :where(h1, h2, h3, h4):first-child { padding-block-start: var(--space-4); }
+.panel > :where(p, ul, ol, dl):last-child { padding-block-end: var(--space-4); }
+
+/* The hand-entered invoice number, under the date row it belongs with.
+   Its own gap above, so it does not read as a fourth field in that
+   row's grid. The number field is capped: an invoice number is short,
+   and a box the width of the page invites a sentence. */
+.customno { margin-block-start: var(--space-5); }
+.customno .field { max-width: 300px; margin-block-start: var(--space-3); }
+
+/* --- Selecting rows in a list ------------------------------------------
+   The narrow first column of tick boxes, and the strip that appears above
+   the table once something is ticked. */
+th.pick, td.pick {
+  width: 1%;
+  padding-inline-end: 0;
+  white-space: nowrap;
+}
+th.pick input, td.pick input {
+  /* Bigger than the browser's default: this is the control somebody taps
+     forty times in a row while tidying a list, and on a phone the default
+     is a hard target to hit. The 44px row floor is set under
+     (pointer: coarse) further down. */
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.bulkbar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--rule);
+  background: var(--paper);
+}
+.bulkbar[hidden] { display: none; }
+
+@media print { th.pick, td.pick, .bulkbar { display: none; } }
+
+/* --- The performance page -----------------------------------------------
+   Figures, a few bars, and nothing that moves. Colour is used only where it
+   changes what somebody would do: a page nobody would notice is not marked,
+   however the numbers read. */
+.num.warm { color: var(--amber); font-weight: 600; }
+.num.slow { color: var(--void-ink); font-weight: 600; }
+.kpi-bad .kpi-figure { color: var(--void-ink); }
+.tag-bad {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--void-soft);
+  color: var(--void-ink);
+  font-size: 0.75rem;
+}
+
+/* The share column is aligned to the start, because its bars grow from
+   there. Right-aligned, the longest bar begins furthest left and the eye
+   has to find each one's starting point before it can compare them. */
+th.share, td.share { text-align: start; }
+
+/* A facts list straight under a heading, with no line of explanation
+   between them, needs the gap the explanation would have given. */
+h2 + .facts { margin-block-start: var(--space-4); }
+
+/* Share of total time, as a bar in the cell rather than a number. Which
+   page to work on first is a comparison, and a row of percentages makes
+   the reader do that comparison themselves. */
+.meterbar {
+  /* Block, not inline-block: a block box takes the inline-start edge of
+     its cell by itself, which is the left in English and the right in
+     Arabic. Aligning an inline box with text-align did the right thing in
+     one direction and left the bars ragged in the other. */
+  display: block;
+  width: var(--w, 0%);
+  min-width: 2px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--chart-bar);
+}
+
+/* The memory shape. No axes and no numbers: the figures either side of it
+   give the values, and this answers only "flat, climbing, or sawtoothing". */
+.spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 56px;
+  margin: var(--space-3) 0;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.spark-bar {
+  flex: 1 1 auto;
+  min-width: 2px;
+  height: var(--h, 2%);
+  border-radius: 1px 1px 0 0;
+  background: var(--chart-bar);
+}
+
+@media print { .spark, .meterbar { display: none; } }
+
+/* --- Pager ---------------------------------------------------------------
+   Under every list. The count on the left is the part that matters: it is
+   what tells somebody a fifty-row page is not a fifty-row list. */
+
+
+/* A hint that is telling you something is not working as expected, rather
+   than explaining something that is. Amber, not red: nothing is broken. */
+.hint.warn {
+  color: var(--ink-soft);
+  border-inline-start: 3px solid var(--amber);
+  padding-inline-start: var(--space-2);
+}
+
+
+/* --- The backup panel's status ------------------------------------------
+   Reuses `.facts`, which already lays out label-and-value pairs elsewhere.
+   The job of this block is to answer "is this actually happening" at a
+   glance: the backup failure that hurts is the silent one. */
+.subhead {
+  margin: 0 0 var(--space-2);
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+hr.rule {
+  border: 0;
+  border-block-start: 1px solid var(--rule);
+  margin: var(--space-5) 0 var(--space-4);
+}
+.facts .muted { color: var(--ink-faint); }
+code.path {
+  font-size: 0.85rem;
+  word-break: break-all;
+  color: var(--ink-soft);
+}
+.inline-form { display: inline-block; margin: 0; }
+
+
+/* Why the "excluding VAT" box is already ticked. Marked off from the hint
+   above it, because it is not general advice -- it is a fact about the
+   customer on this document, and a tick-box that appears to have moved by
+   itself needs to say who moved it. */
+.vat-note {
+  margin-top: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 3px solid var(--accent);
+  color: var(--ink-soft);
+}
+
+/* --- Customer search box -------------------------------------------------
+   Sits above the customer dropdown on the forms. The hint under it matters
+   as much as the box: the list is recent customers, not all of them. */
+.picker-search {
+  width: 100%;
+  margin-bottom: var(--space-1);
+}
+.picker-hint {
+  margin: 0 0 var(--space-1);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  /* Its own padding, because it is dropped straight into a panel and a
+     panel has none of its own -- so without this the count sits against
+     the left border and the last button against the right. The inline
+     value matches the body padding above it, so the count lines up with
+     the first column of the table rather than sitting proud of it. */
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.pager-count { margin: 0; color: var(--ink-soft); font-size: 0.88rem; }
+.pager-count strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pager-links { display: flex; align-items: center; gap: var(--space-1); }
+.pager-page {
+  padding: 0 var(--space-2);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.btn.small.is-off { opacity: 0.4; pointer-events: none; }
+
+/* A single page of a short list needs no navigation at all, but the count
+   still earns its place -- it is the proof that nothing is being hidden. */
+@media print { .pager-links { display: none; } }
+
+.filterbar {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block-end: var(--space-5);
+}
+.filterbar input[type="search"] { min-width: 220px; }
+
+/* --------------------------------------------------------------------------
+   Advanced analytics
+   --------------------------------------------------------------------------
+   A native <details>, closed on arrival. The browser has done collapsible
+   sections for years: it works with the keyboard and a screen reader with no
+   help from us, and it still opens if a script fails to load.
+   -------------------------------------------------------------------------- */
+
+.analytics {
+    margin-block-start: var(--space-6);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.analytics > summary {
+    cursor: pointer;
+    padding: var(--space-4) var(--space-5);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    list-style: none;
+}
+.analytics > summary::-webkit-details-marker { display: none; }
+.analytics > summary::before {
+    content: "▸";
+    color: var(--ink-faint);
+    font-size: 0.9em;
+    transition: transform 0.15s ease;
+    display: inline-block;
+}
+.analytics[open] > summary::before { transform: rotate(90deg); }
+.analytics > summary:hover { background: var(--paper); }
+.analytics-title { font-weight: 600; color: var(--ink); }
+.analytics-body {
+    padding: 0 var(--space-5) var(--space-5);
+    border-block-start: 1px solid var(--rule);
+}
+.analytics-body .panel { margin-block-start: var(--space-5); }
+
+.chart { display: block; max-width: 100%; height: auto; }
+
+.statrow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-4);
+    margin-block-start: var(--space-5);
+}
+.stat {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    background: var(--paper);
+}
+/* Proportional figures on a standalone number: equal-width digits make a
+   three-digit value look loose at this size. */
+.stat-value { font-size: 1.7rem; font-weight: 600; color: var(--ink); line-height: 1.1; }
+.stat-label { font-size: 0.82rem; color: var(--ink-soft); margin-block-start: var(--space-1); }
+
+/* Condition tags on a vehicle check.
+   The word carries the meaning and the colour only reinforces it: a check
+   read in black and white, or by someone who sees colour differently, still
+   has to say which items are urgent. */
+.tag {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 2px var(--space-2);
+    border-radius: 4px;
+    white-space: nowrap;
+}
+.tag.ok        { background: var(--paid-soft); color: var(--paid-ink); }
+.tag.attention { background: var(--amber-soft); color: var(--amber); }
+.tag.urgent    { background: var(--void-soft); color: var(--void-ink); }
+.tag.na        { background: var(--paper); color: var(--ink-faint); }
+
+/* --------------------------------------------------------------------------
+   Printing an application page
+   --------------------------------------------------------------------------
+   The customer's documents have their own stylesheet and never come through
+   here. This is for the times someone prints a list or a detail page from
+   the screen -- and if they are working in the dark theme, that would
+   otherwise come out of the printer as a charcoal page with white text:
+   unreadable once photocopied, and most of a cartridge.
+
+   Paper is white. The tokens are reset to their light values for print, so
+   every screen prints the same way whichever theme is on.
+   -------------------------------------------------------------------------- */
+@media print {
+    [data-theme="dark"] {
+        --ink:          #16202b;
+        --ink-soft:     #4a5a6a;
+        --ink-faint:    #5b6977;
+        /* Paper is light, whatever the screen was set to. */
+        color-scheme: light;
+        --paper:        #ffffff;
+        --surface:      #ffffff;
+        --rule:         #dce1e6;
+        --rule-strong:  #b9c2cb;
+        --amber:        #b4740a;
+        --amber-soft:   #fdf4e3;
+        --amber-rule:   #e8c98a;
+        --paid:         #0f6b4f;
+        --paid-soft:    #e8f4ef;
+        --paid-ink:     #0b4c38;
+        --void:         #a4262c;
+        --void-soft:    #fbecec;
+        --void-ink:     #7d1d22;
+        --draft:        #5a6876;
+        --draft-soft:   #eef1f4;
+        --row-hover:    #ffffff;
+        --btn-hover:    #ffffff;
+        --on-amber:     #ffffff;
+        --accent:       #24306b;
+        --accent-soft:  #eef1fb;
+    }
+    body { background: #fff; }
+    /* The customer's copy carries the logo in its letterhead already; a
+       second faint one in the margins is ink spent on nothing. */
+    body::before, body::after { display: none; }
+    /* Navigation, the theme switch and the language switch are controls, and
+       a control on paper is a smudge of ink that cannot be pressed. */
+    .topbar, .pagefoot { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   The dropdown lists in Settings
+   -------------------------------------------------------------------------- */
+.listtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-block-end: var(--space-5);
+    border-block-end: 1px solid var(--rule);
+}
+.listtabs a {
+    padding: var(--space-2) var(--space-4);
+    color: var(--ink-soft);
+    border-block-end: 2px solid transparent;
+    margin-block-end: -1px;
+}
+.listtabs a:hover { color: var(--ink); text-decoration: none; }
+.listtabs a.active {
+    color: var(--accent-ink);
+    border-block-end-color: var(--accent);
+    font-weight: 600;
+}
+/* The stored value is shown but never editable: renaming it would leave
+   every document that records it pointing at nothing. */
+.stored {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+    background: var(--draft-soft);
+    padding: 2px 6px;
+    border-radius: var(--radius);
+}
+/* A switched-off value is dimmed rather than hidden: its existence is what
+   explains why re-adding it says it is already there. */
+tr.is-off { opacity: 0.55; }
+tr.is-off .stored { text-decoration: line-through; }
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-4);
+}
+/* Present to the form, invisible to the eye: it makes Enter mean "save"
+   rather than "delete the first deletable row". Not display:none, which
+   browsers skip when picking the default submit button. */
+.default-submit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Counts
+   --------------------------------------------------------------------------
+   One line under each list heading, and the matching tiles on the dashboard.
+   The total is the figure; the breakdown beside it is quieter, because the
+   question is usually "how many" and only sometimes "how many of each".
+   -------------------------------------------------------------------------- */
+.countline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-1) 0 0;
+    font-size: 0.88rem;
+    color: var(--ink-faint);
+}
+.count-total { color: var(--ink-soft); font-weight: 600; }
+.count-part { white-space: nowrap; }
+.count-part + .count-part::before {
+    content: "·";
+    margin-inline-end: var(--space-3);
+    color: var(--rule-strong);
+}
+.count-part b { color: var(--ink-soft); font-weight: 600; }
+
+.kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--space-4);
+    margin-block-end: var(--space-5);
+}
+.kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    color: inherit;
+}
+.kpi:hover {
+    text-decoration: none;
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow-raised);
+}
+.kpi-figure {
+    font-size: 1.8rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.kpi-label { color: var(--ink-soft); font-size: 0.9rem; }
+.kpi-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-3);
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--rule);
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+}
+/* A state with nothing in it still holds its place, so the tile does not
+   change shape as the week goes on -- but it recedes, so the eye lands on
+   the states that have something in them. */
+.kpi-parts .is-zero { opacity: 0.45; }
+.section-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin: var(--space-6) 0 var(--space-3);
+}
+
+/* --------------------------------------------------------------------------
+   The margins: a watermark, and the marques along the bottom
+   --------------------------------------------------------------------------
+   Both are decoration, and decoration in a ledger has one duty: to stay out
+   of the way of the figures. So the watermark only appears on screens wide
+   enough to have genuinely empty margins, it never sits under text, and it
+   is faint enough to read as paper rather than as content.
+   -------------------------------------------------------------------------- */
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    top: 50%;
+
+    /* Centred in the empty space beside the form, not pinned near the
+       window's edge.
+
+       `--edge` is where the form actually starts: the content column is
+       1140px wide and centred, and the panel inside it is inset by the
+       column's own padding. Measuring to the column instead of to the panel
+       leaves the mark a consistent half-a-padding off centre -- 12px, which
+       is small enough to look like carelessness rather than a bug, which is
+       exactly why it is worth getting right.
+
+       The old rule put the mark a flat 2.2rem from the window edge. That is
+       roughly centred at 1500px and drifts into the corner the wider the
+       screen gets: 65px off at 1920px and worse beyond. Deriving both the
+       position and the size from the same 1140px the container uses means
+       the two cannot drift apart. */
+    --edge: calc(50% - 570px + var(--space-5));
+    width: min(200px, calc(var(--edge) * 0.75));
+    /* Square, via the ratio rather than a height.
+
+       `--edge` holds a percentage, and a percentage resolves against
+       whichever property consumes it: against the viewport's width in
+       `width`, and against its *height* in `height`. Used for both, the
+       width came out at 200px and the height at 50% of the window's height
+       minus 546px -- negative, so zero. The mark had the right position and
+       no size at all, and the measurement that checked its width and its
+       centre said everything was fine. A screenshot found it. */
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+
+    /* Masked, not drawn. The logo decides the shape; the page decides the
+       colour. Painting the picture itself meant painting whatever the file
+       happened to contain -- and the white variant of the ARC roundel is an
+       RGB PNG with no alpha at all, so its background was part of the
+       picture: a grey rectangle with hard edges in each margin.
+
+       It also means one logo file serves both themes. Drawn as an image, a
+       dark logo vanishes into the dark theme and a white one glares in the
+       light theme; as a mask it is always the page's own ink. */
+    background-color: var(--ink);
+    -webkit-mask-image: var(--watermark);
+    mask-image: var(--watermark);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+
+    /* Faint enough to read as paper rather than as content, and behind the
+       content in any case: decoration in a ledger has one duty, which is to
+       stay out of the way of the figures. It sits in the margins and never
+       over text, so it costs nothing in contrast. */
+    opacity: 0.07;
+    pointer-events: none;      /* never in the way of a click */
+    z-index: 0;
+    /* Without a logo `--watermark` is unset, the mask is empty, and these
+       paint nothing. */
+}
+body::before { left: calc(var(--edge) / 2); }
+body::after  { left: calc(100% - var(--edge) / 2); }
+
+/* Charcoal swallows a pale mark, so the dark theme gets a little more. */
+[data-theme="dark"] body::before,
+[data-theme="dark"] body::after { opacity: 0.1; }
+
+/* Below this there is no empty column to centre anything in: the margins
+   are narrower than the mark, and it would sit under the form instead of
+   beside it. */
+@media (max-width: 1460px) {
+    body::before,
+    body::after { display: none; }
+}
+
+/* The content sits above the watermark, always. */
+/* Above the watermark, and the part of the column that takes up the slack
+   so the ribbon can sit at the bottom of a short page. */
+main.container {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 auto;
+    /* A flex child will not shrink below its content by default, but it will
+       refuse to let a long table scroll properly without this. */
+    min-width: 0;
+    width: 100%;
+}
+
+.pagefoot {
+    margin-block-start: var(--space-7);
+    border-block-start: 1px solid var(--rule);
+    background: var(--surface);
+    /* Never squashed when the content is tall. */
+    flex: none;
+}
+.pagefoot-inner {
+    max-width: 1540px;
+    margin-inline: auto;
+    padding: var(--space-4) var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    /* Centred: the ribbon is a mark of what the workshop works on, not a
+       column of data to line up with the figures above it. */
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+}
+.foot-label {
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+    text-transform: none;
+}
+.marques {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.marques li {
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-faint);
+}
+/* A hairline between names rather than a middle dot: at this size a dot
+   reads as a full stop in the middle of the line. */
+.marques li + li { border-inline-start: 1px solid var(--rule); padding-inline-start: var(--space-4); }
+
+/* --------------------------------------------------------------------------
+   Colour on the dashboard tiles
+   --------------------------------------------------------------------------
+   One rule across the top of each tile, keyed to the stage of the work:
+   looking at the car, quoting for it, doing it, being paid for it. It is a
+   visual index, not decoration -- which is why the colours run in that order
+   and why the last one is the amber that means money everywhere else.
+   -------------------------------------------------------------------------- */
+.kpi { border-block-start: 3px solid var(--rule-strong); }
+.kpi-inspections { border-block-start-color: var(--info); }
+.kpi-estimates   { border-block-start-color: var(--plum); }
+.kpi-contracts   { border-block-start-color: var(--teal); }
+.kpi-invoices    { border-block-start-color: var(--amber); }
+.kpi-customers,
+.kpi-vehicles,
+.kpi-catalog,
+.kpi-issues      { border-block-start-color: var(--accent); }
+
+/* --------------------------------------------------------------------------
+   Warnings on a customer's file
+   --------------------------------------------------------------------------
+   These say "do not accept this car". Everything else in this stylesheet is
+   built to stay quiet; this is the one thing that is allowed to shout, and
+   it only works because nothing else does.
+
+   The three levels look different on purpose. If a note about a driver's
+   name looked the same as a refusal, people would learn to dismiss both.
+   -------------------------------------------------------------------------- */
+.alert-chip {
+    display: inline-block;
+    padding: 2px var(--space-3);
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* The panel on a customer's own page. */
+.alert-panel {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    margin-block-end: var(--space-5);
+    border: 1px solid;
+}
+.alert-panel-body { min-width: 0; }
+.alert-panel-note { margin: 0; font-weight: 600; }
+.alert-panel-when { margin: var(--space-1) 0 0; font-size: 0.82rem; opacity: 0.75; }
+
+.alert-refuse {
+    background: var(--void-soft);
+    border-color: var(--void);
+    color: var(--void-ink);
+}
+.alert-refuse .alert-chip { background: var(--void); color: var(--surface); }
+/* A bar down the leading edge: the one that means "stop" is also the one
+   that has to be recognisable before it is read. */
+.alert-panel.alert-refuse { border-inline-start-width: 6px; }
+
+.alert-check {
+    background: var(--amber-soft);
+    border-color: var(--amber);
+    color: var(--ink);
+}
+.alert-check .alert-chip { background: var(--amber); color: var(--on-amber); }
+
+.alert-note {
+    background: var(--info-soft);
+    border-color: var(--info);
+    color: var(--ink);
+}
+.alert-note .alert-chip { background: var(--info); color: var(--surface); }
+
+/* The banner beside the customer field. Stays as long as that customer is
+   selected -- a dismissed dialog is gone, and whoever walks up to the desk
+   ten minutes later would otherwise see nothing. */
+.alert-banner {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block-start: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    border: 1px solid;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+.alert-banner[hidden] { display: none; }
+
+/* The dialog. Modal, so the form cannot be filled in behind it. */
+.alert-dialog {
+    border: none;
+    border-radius: var(--radius-lg);
+    padding: 0;
+    max-width: 30rem;
+    width: calc(100% - 2rem);
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: 0 10px 40px -8px rgba(0, 0, 0, 0.45);
+}
+.alert-dialog::backdrop { background: rgba(10, 14, 20, 0.55); }
+.alert-dialog .alert-dialog-body { padding: var(--space-5); }
+.alert-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-block-end: var(--space-3);
+}
+.alert-dialog-note {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.alert-dialog-when { margin: var(--space-2) 0 0; font-size: 0.82rem; color: var(--ink-faint); }
+/* A coloured edge rather than a coloured panel: the words stay on the normal
+   paper, where they are easiest to read. */
+.alert-dialog.alert-refuse { border-block-start: 6px solid var(--void); }
+.alert-dialog.alert-check  { border-block-start: 6px solid var(--amber); }
+.alert-dialog.alert-refuse .alert-chip { background: var(--void); color: var(--surface); }
+.alert-dialog.alert-check .alert-chip { background: var(--amber); color: var(--on-amber); }
+
+/* In a list, a flagged customer carries a dot. Small, because a list of
+   four hundred names should not look like an emergency. */
+.alert-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    margin-inline-end: 6px;
+    vertical-align: baseline;
+}
+.alert-dot-refuse { background: var(--void); }
+.alert-dot-check  { background: var(--amber); }
+.alert-dot-note   { background: var(--info); }
+
+/* The KPI tile for flagged customers. */
+.kpi-flagged { border-block-start-color: var(--void); }
+/* The chip used on its own, in the warning list, where there is no
+   surrounding panel to colour it. */
+.alert-chip.alert-refuse { background: var(--void); color: var(--surface); border: 0; }
+.alert-chip.alert-check  { background: var(--amber); color: var(--on-amber); border: 0; }
+.alert-chip.alert-note   { background: var(--info); color: var(--surface); border: 0; }
+
+/* --------------------------------------------------------------------------
+   Charts
+   --------------------------------------------------------------------------
+   The bars are HTML rather than SVG, which is why the text here is ordinary
+   text at an ordinary size: an SVG scaled into a narrow column shrinks its
+   labels with it, and these were arriving at nine pixels.
+   -------------------------------------------------------------------------- */
+.meter {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.meter-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+.meter-name {
+    /* Allowed to shrink (0 *1* basis, not 0 0). Held rigid, a long label
+       column pushes the figure at the end of the row out through the
+       panel's padding on a narrow screen -- which is what "Customers by
+       type" did at 390px. The name wraps rather than truncating, so
+       giving up width costs it nothing but a second line. */
+    flex: 0 1 var(--meter-label, 150px);
+    min-width: 0;
+    font-size: 0.86rem;
+    color: var(--ink);
+    /* Wraps rather than truncating: an ellipsis loses the half of a fault
+       description that says which fault it was. */
+    overflow-wrap: anywhere;
+}
+.meter-track {
+    flex: 1 1 auto;
+    min-width: 40px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--chart-track);
+    overflow: hidden;
+}
+.meter-bar {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--chart-bar);
+    /* A real value never renders as nothing: the minimum width is set in
+       the markup, this just keeps the rounding from eating it. */
+    min-width: 2px;
+}
+/* The largest row, which is the answer to the question the chart was asked. */
+.meter-row.is-top .meter-bar { background: var(--chart-top); }
+.meter-row.is-top .meter-name { font-weight: 600; }
+.meter-row.is-top .meter-figure { color: var(--ink); font-weight: 600; }
+.meter-figure {
+    flex: 0 0 auto;
+    min-width: 4.5rem;
+    text-align: end;
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---- The donut ---------------------------------------------------------- */
+.donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    flex-wrap: wrap;
+}
+.donut { flex: 0 0 auto; width: 130px; height: 130px; }
+.donut-centre {
+    font-size: 17px;
+    font-weight: 600;
+    fill: var(--ink);
+    font-family: var(--font);
+}
+.donut-legend {
+    flex: 1 1 220px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+/* Every slice names itself and gives its figure. Three of the light slice
+   colours sit under 3:1 against the card, so nothing is allowed to depend
+   on telling the colours apart. */
+.donut-legend-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: 0.84rem;
+    min-width: 0;
+}
+.donut-swatch {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    align-self: center;
+}
+.donut-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.donut-figure {
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.donut-share {
+    flex: 0 0 3.2rem;
+    text-align: end;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The old SVG bars set a fixed height attribute next to width="100%", which
+   letterboxed them inside a band of blank card. Anything still drawn as SVG
+   here sizes from its own viewBox. */
+svg.chart { width: 100%; height: auto; display: block; }
+
+@media print {
+    /* Browsers drop background colours when printing unless told not to, and
+       a bar chart whose bars are backgrounds prints as a row of empty
+       tracks. */
+    .meter-bar, .meter-track, .donut-swatch {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Sortable column headings
+   --------------------------------------------------------------------------
+   Plain links, so they work with the keyboard, open in a new tab on a
+   middle click, and survive JavaScript being turned off. The sort lives in
+   the query string, so a sorted list can be bookmarked or sent to somebody
+   and arrives sorted the same way.
+   -------------------------------------------------------------------------- */
+.sort-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: inherit;
+    white-space: nowrap;
+}
+.sort-link:hover { color: var(--ink); text-decoration: none; }
+.sort-link:hover span:first-child { text-decoration: underline; }
+th.num .sort-link { justify-content: flex-end; }
+/* Only the column actually in use carries an arrow. One on every heading is
+   noise and says nothing about which is doing the sorting. */
+.sort-arrow { font-size: 0.8em; color: var(--accent); }
+th.is-sorted .sort-link { color: var(--ink); font-weight: 700; }
+
+/* --------------------------------------------------------------------------
+   The chart grid in Advanced analytics
+   --------------------------------------------------------------------------
+   One flowing grid rather than a stack of fixed two-column rows. With rows
+   of two and an odd number of charts, the last one in each row sat beside a
+   hole the height of a chart -- and the section has eight charts in groups
+   of three, two and three, so there were several.
+
+   auto-fit means the row holds as many as the width allows, and
+   align-items: start stops a short chart being stretched to match a tall
+   neighbour, which was the other half of the empty space.
+   -------------------------------------------------------------------------- */
+.chartgrid {
+    /* Columns rather than a grid, because a grid aligns rows and these
+       panels are wildly different heights: a chart of ten makes beside an
+       empty "not enough history yet" left a gap the height of the taller
+       one. Columns let each panel start where the one above it ended, so
+       the section packs with no holes.
+
+       The trade is reading order -- down a column, then across -- which is
+       the right trade for a page of independent charts nobody reads in
+       sequence. */
+    columns: 3 330px;
+    column-gap: var(--space-5);
+}
+.chartgrid > * {
+    /* A panel must not be split down the middle by a column break. */
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-block-end: var(--space-5);
+    /* Columns do not establish a block formatting context the way grid
+       items do; without this a panel can overflow its column. */
+    display: block;
+    width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   Filter bars
+   --------------------------------------------------------------------------
+   One row above whatever is being filtered, on every page that has filters:
+   the search box, the status, the "show inactive" tick and the buttons all
+   on one line. They are plain forms with a submit button, so they work
+   without JavaScript and a filtered view has an address that can be
+   bookmarked or sent to somebody.
+   -------------------------------------------------------------------------- */
+.filterbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-5);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+}
+.filterbar label {
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+    margin: 0;
+    white-space: nowrap;
+}
+.filterbar select,
+.filterbar input[type="text"],
+.filterbar input[type="search"],
+.filterbar input[type="date"] { margin: 0; }
+.filterbar input[type="search"],
+.filterbar input[type="text"] { min-width: 12rem; flex: 1 1 12rem; max-width: 22rem; }
+/* Without a cap a select stretches to the whole bar and pushes the button
+   onto a line of its own. */
+.filterbar select { flex: 0 1 auto; min-width: 10rem; max-width: 18rem; width: auto; }
+/* The checkbox and its words travel together, so the label never wraps
+   away from the box it belongs to. */
+.filterbar .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.filter-note { font-size: 0.84rem; color: var(--ink-faint); }
+.filter-note b { color: var(--ink); }
+/* "Clear" is an escape hatch, not an action anybody is aiming for. */
+.btn.link {
+    background: none;
+    border: none;
+    color: var(--accent-ink);
+    padding-inline: var(--space-2);
+    text-decoration: underline;
+}
+.btn.link:hover { background: none; color: var(--ink); }

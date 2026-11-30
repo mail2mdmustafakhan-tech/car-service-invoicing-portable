@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_sortable.html" import sort_th with context %}
+{% from "_counts.html" import countline with context %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('cust.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('cust.title') }}</h1>
+    {{ countline(counts_for('customers'), 'count.customers') }}
+  </div>
+  <div class="actions">
+    <a class="btn" href="/customers/import/template">{{ t('imp.template') }}</a>
+    <a class="btn" href="/customers/import">{{ t('imp.title') }}</a>
+    <a class="btn accent" href="/customers/new">{{ t('cust.new') }}</a>
+  </div>
+</div>
+
+<form class="toolbar" method="get" action="/customers">
+  <input class="grow" type="search" name="q" value="{{ q }}"
+         placeholder="{{ t('cust.search_hint') }}" aria-label="{{ t('action.search') }}">
+
+  {# The two things the data layer could always narrow by and the page never
+     offered: what kind of customer, and whether they carry a warning. #}
+  <select name="category" aria-label="{{ t('cust.type') }}">
+    <option value="">{{ t('cust.any_type') }}</option>
+    {% for o in options.customer_types %}
+      <option value="{{ o['value'] }}" {% if category == o['value'] %}selected{% endif %}>
+        {{ loc(o, 'label_en') }}
+      </option>
+    {% endfor %}
+  </select>
+
+  <select name="alert" aria-label="{{ t('cust.alert') }}">
+    <option value="">{{ t('cust.any_alert') }}</option>
+    {% for level in ('refuse', 'caution', 'note') %}
+      <option value="{{ level }}" {% if alert == level %}selected{% endif %}>
+        {{ t('alert.' ~ level) }}
+      </option>
+    {% endfor %}
+  </select>
+
+  <div class="check">
+    <input type="checkbox" id="inactive" name="inactive" value="1" {% if inactive %}checked{% endif %}>
+    <label for="inactive">{{ t('cust.show_inactive') }}</label>
+  </div>
+  <button class="btn" type="submit">{{ t('action.search') }}</button>
+  {% if q or inactive or category or alert %}
+    <a class="btn link" href="/customers">{{ t('action.clear') }}</a>
+  {% endif %}
+</form>
+
+<div class="panel">
+  {% if customers %}
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          {% set keep = {'q': q, 'inactive': inactive, 'category': category, 'alert': alert} %}
+          {{ sort_th('name',     t('cust.name'),     extra=keep) }}
+          {{ sort_th('phone',    t('cust.phone'),    extra=keep) }}
+          {{ sort_th('vehicles', t('cust.vehicles'), numeric=True, extra=keep) }}
+          {{ sort_th('balance',  t('cust.balance'),  numeric=True, extra=keep) }}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customers %}
+        <tr>
+          <td>
+            {% if c['alert_level'] %}<span class="alert-dot alert-dot-{{ c['alert_level'] }}"
+                  title="{{ t('alert.' ~ c['alert_level']) }}{% if c['alert_note'] %} — {{ c['alert_note'] }}{% endif %}"></span>{% endif %}
+            <a href="/customers/{{ c['id'] }}">{{ loc(c, 'name') }}</a>
+            {% if not c['is_active'] %}<span class="pill draft">{{ t('cust.inactive') }}</span>{% endif %}
+            {% if c['vat_number'] %}<div class="secondary">{{ t('cust.vat_number') }}: {{ c['vat_number'] }}</div>{% endif %}
+          </td>
+          <td class="tight">{{ c['phone'] or '—' }}</td>
+          <td class="num">{{ c['vehicle_count'] }}</td>
+          <td class="num">{% if c['balance_minor'] %}<strong style="color:var(--amber)">{{ m(c['balance_minor']) }}</strong>{% else %}—{% endif %}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn small" href="/invoices/new?customer_id={{ c['id'] }}">{{ t('inv.new') }}</a>
+              <a class="btn small" href="/customers/{{ c['id'] }}/edit">{{ t('action.edit') }}</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, request) }}
+  {% else %}
+  <div class="empty">
+    <p>{{ t('cust.none') if not q else t('msg.no_results') }}</p>
+    <a class="btn primary" href="/customers/new">{{ t('cust.new') }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

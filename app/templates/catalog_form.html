@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, check with context %}
+{% set editing = item is not none %}
+{% block title %}{{ t('cat.edit') if editing else t('cat.new') }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb"><a href="/catalog">{{ t('cat.title') }}</a></div>
+<div class="pagehead"><h1>{{ t('cat.edit') if editing else t('cat.new') }}</h1></div>
+
+<form method="post"
+      action="{{ '/catalog/' ~ item['id'] ~ '/edit' if editing else '/catalog/new' }}">
+  <div class="panel">
+    <div class="panel-body">
+      <div class="grid-2">
+        {{ field('name_en', t('cat.name_en'), item['name_en'] if editing else '', required=True) }}
+        {{ field('name_ar', t('cat.name_ar'), item['name_ar'] if editing else '', attrs='dir="rtl"') }}
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="f_kind">{{ t('cat.kind') }}</label>
+          <select id="f_kind" name="kind">
+            <option value="service" {% if editing and item['kind'] == 'service' %}selected{% endif %}>{{ t('cat.kind_service') }}</option>
+            <option value="part"    {% if editing and item['kind'] == 'part' %}selected{% endif %}>{{ t('cat.kind_part') }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="f_unit">{{ t('cat.unit') }}</label>
+          <select id="f_unit" name="unit">
+            {% for u in options.units %}
+            <option value="{{ u['value'] }}" {% if editing and item['unit'] == u['value'] %}selected{% endif %}>{{ loc(u, 'label_en') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {{ field('unit_price', t('cat.unit_price'),
+                 from_minor(item['unit_price_minor']) if editing else '',
+                 attrs='inputmode="decimal" class="num"', hint=currency) }}
+      </div>
+
+      {# Suggested, not restricted: the part in the box may be made by somebody
+         the list has never heard of, and a name typed in is worth more than a
+         blank column. #}
+      <div class="field">
+        <label for="f_manufacturer">{{ t('cat.manufacturer') }}</label>
+        <input type="text" id="f_manufacturer" name="manufacturer" list="manufacturers"
+               value="{{ item['manufacturer'] if editing else '' }}">
+        <p class="hint">{{ t('cat.manufacturer_hint') }}</p>
+      </div>
+      <datalist id="manufacturers">
+        {% for o in options.manufacturers %}<option value="{{ o['value'] }}" label="{{ loc(o, 'label_en') }}"></option>
+        {% endfor %}
+      </datalist>
+
+      {{ field('code', t('cat.code'), item['code'] if editing else '',
+               hint='Optional. Must be unique if used.' if lang == 'en' else 'اختياري. يجب أن يكون فريداً إن استُخدم.') }}
+
+      {% if editing %}{{ check('is_active', t('cust.active'), item['is_active']) }}{% endif %}
+
+      <div class="formactions">
+        <button class="btn accent" type="submit">{{ t('action.save') }}</button>
+        <a class="btn" href="/catalog">{{ t('action.cancel') }}</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if editing %}
+{# ---- Photographs ---------------------------------------------------------
+   Its own form, outside the one above: a file upload posts the whole form,
+   and nobody wants adding a picture to also save half-finished edits to the
+   price. Only once the item exists, because a photograph needs something to
+   belong to. #}
+<section class="panel" style="margin-block-start:var(--space-5)">
+  <div class="panel-head"><h2>{{ t('cat.images') }}</h2></div>
+  <div class="panel-body">
+    {% if images %}
+      <div class="thumbs">
+        {% for img in images %}
+          <figure class="thumb">
+            <a href="/item-images/{{ img['id'] }}" target="_blank" rel="noopener">
+              <img src="/item-images/{{ img['id'] }}" alt="{{ img['caption'] or img['original_name'] }}">
+            </a>
+            <figcaption>
+              <span>{{ img['caption'] or img['original_name'] }}</span>
+              <form method="post" action="/item-images/{{ img['id'] }}/delete"
+                    onsubmit="return confirm('{{ t('action.confirm_delete') }}')">
+                <button class="btn small danger" type="submit">{{ t('action.delete') }}</button>
+              </form>
+            </figcaption>
+          </figure>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="hint">{{ t('cat.images_empty') }}</p>
+    {% endif %}
+
+    <form method="post" action="/catalog/{{ item['id'] }}/images"
+          enctype="multipart/form-data" class="uploadrow">
+      <div class="field">
+        <label for="f_image">{{ t('cat.add_image') }}</label>
+        <input type="file" id="f_image" name="image" accept="image/jpeg,image/png" required>
+      </div>
+      <div class="field">
+        <label for="f_caption">{{ t('cat.image_caption') }}</label>
+        <input type="text" id="f_caption" name="caption">
+      </div>
+      <button class="btn" type="submit">{{ t('action.upload') }}</button>
+    </form>
+    <p class="hint">{{ t('cat.images_hint') }}</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

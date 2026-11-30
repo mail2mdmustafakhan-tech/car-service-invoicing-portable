@@ -1,0 +1,16 @@
+ARC INVOICING PORTABLE
+======================
+
+Double-click Start Invoicing.cmd on a 64-bit Windows PC. The app opens in
+your browser when ready. You can also open http://127.0.0.1:8001/.
+Leave the console open while using the app. Press Ctrl+C to stop.
+
+The application creates the data folder on first start. When replacing
+an installation, keep its existing data folder and back it up first.
+Stop the app before copying the whole folder to a new computer.
+
+For trusted office Wi-Fi, stop the app, then run
+runtime\Start on Office Network.cmd. Open the printed link on the phone
+or tablet. Allow Private networks if Windows prompts for firewall access.
+
+For an invoice PDF, choose Print and select Save as PDF in your browser.

@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}{{ t('set.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <h1>{{ t('set.title') }}</h1>
+  <div class="actions">
+    <a class="btn" href="/settings/lists">{{ t('lists.title') }}</a>
+  </div>
+</div>
+
+<form method="post" action="/settings">
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.business') }}</h2></div>
+    <div class="panel-body">
+      <p class="hint" style="margin-block-start:0">
+        {{ 'These details appear at the top of every printed invoice.' if lang == 'en'
+           else 'تظهر هذه البيانات في أعلى كل فاتورة مطبوعة.' }}
+      </p>
+      <div class="grid-2">
+        {{ field('business_name_en', t('set.business_name_en'), settings['business_name_en'], required=True) }}
+        {{ field('business_name_ar', t('set.business_name_ar'), settings['business_name_ar'], attrs='dir="rtl"') }}
+        {{ field('vat_number', t('set.vat_number'), settings['vat_number']) }}
+        {{ field('cr_number', t('set.cr_number'), settings['cr_number']) }}
+        {{ field('phone', t('set.phone'), settings['phone'], attrs='inputmode="tel"') }}
+        {{ field('email', t('set.email'), settings['email'], type='email') }}
+        <div class="field">
+          <label for="f_address_en">{{ t('set.address_en') }}</label>
+          <textarea id="f_address_en" name="address_en">{{ settings['address_en'] }}</textarea>
+        </div>
+        <div class="field">
+          <label for="f_address_ar">{{ t('set.address_ar') }}</label>
+          <textarea id="f_address_ar" name="address_ar" dir="rtl">{{ settings['address_ar'] }}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.tax') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-3">
+        {{ field('vat_rate', t('set.vat_rate'), fmt_rate(settings['vat_rate_bp']),
+                 attrs='inputmode="decimal" class="num"',
+                 hint=('Set 0 if you are not VAT registered.' if lang == 'en'
+                       else 'اضبطها على 0 إن لم تكن مسجلاً في الضريبة.')) }}
+        {{ field('currency_code', t('set.currency'), settings['currency_code'],
+                 attrs='maxlength="5" style="text-transform:uppercase"') }}
+      </div>
+      <div class="field">
+        <div class="check">
+          <input type="checkbox" id="f_prices_include_vat" name="prices_include_vat" value="1"
+                 {% if settings['prices_include_vat'] %}checked{% endif %}>
+          <label for="f_prices_include_vat">{{ t('set.prices_include_vat') }}</label>
+        </div>
+        <p class="hint">
+          {{ 'Tick this if the prices you quote customers already contain VAT. The invoice then works the tax backwards out of the price instead of adding it on top.'
+             if lang == 'en' else
+             'حدد هذا الخيار إذا كانت الأسعار التي تعطيها للعميل تشمل الضريبة. ستحسب الفاتورة الضريبة من داخل السعر بدلاً من إضافتها عليه.' }}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.estimates') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-3">
+        {{ field('estimate_prefix', t('set.estimate_prefix'), settings['estimate_prefix'],
+                 hint=settings['estimate_prefix'] ~ '00001') }}
+        {{ field('next_estimate_seq', t('set.next_estimate_seq'), settings['next_estimate_seq'],
+                 type='number', attrs='min="1" step="1" class="num"') }}
+        {{ field('estimate_validity_days', t('set.validity_days'),
+                 settings['estimate_validity_days'],
+                 type='number', attrs='min="0" step="1" class="num"',
+                 hint=t('set.validity_hint')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.messaging') }}</h2></div>
+    <div class="panel-body">
+      {{ field('default_country_code', t('set.country_code'), settings['default_country_code'],
+               attrs='inputmode="numeric" class="num" style="max-width:120px"',
+               hint=t('set.country_code_hint')) }}
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_message_template_en">{{ t('set.message_en') }}</label>
+          <textarea id="f_message_template_en" name="message_template_en" rows="9">{{ settings['message_template_en'] }}</textarea>
+          <p class="hint">{{ t('set.message_hint') }}</p>
+        </div>
+        <div class="field">
+          <label for="f_message_template_ar">{{ t('set.message_ar') }}</label>
+          <textarea id="f_message_template_ar" name="message_template_ar" rows="9" dir="rtl">{{ settings['message_template_ar'] }}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.numbering') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-2">
+        {{ field('invoice_prefix', t('set.invoice_prefix'), settings['invoice_prefix'],
+                 hint=settings['invoice_prefix'] ~ '00001') }}
+        {{ field('next_invoice_seq', t('set.next_seq'), settings['next_invoice_seq'],
+                 type='number', attrs='min="1" step="1" class="num"',
+                 hint=('Change this only if you are continuing a number series from another system.'
+                       if lang == 'en' else
+                       'غيّر هذا فقط إذا كنت تكمل تسلسل أرقام من نظام آخر.')) }}
+      </div>
+    </div>
+  </section>
+
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.contract') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-2">
+        {{ field('business_tagline_en', t('set.tagline_en'), settings['business_tagline_en'],
+                 hint=t('set.tagline_hint')) }}
+        {{ field('business_tagline_ar', t('set.tagline_ar'), settings['business_tagline_ar'],
+                 attrs='dir="rtl"') }}
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_contract_terms_en">{{ t('set.terms_en') }}</label>
+          <textarea id="f_contract_terms_en" name="contract_terms_en" rows="7">{{ settings['contract_terms_en'] }}</textarea>
+          <p class="hint">{{ t('set.terms_hint') }}</p>
+        </div>
+        <div class="field">
+          <label for="f_contract_terms_ar">{{ t('set.terms_ar') }}</label>
+          <textarea id="f_contract_terms_ar" name="contract_terms_ar" rows="7" dir="rtl">{{ settings['contract_terms_ar'] }}</textarea>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_contract_authorization_en">{{ t('set.authorization_en') }}</label>
+          <textarea id="f_contract_authorization_en" name="contract_authorization_en" rows="5">{{ settings['contract_authorization_en'] }}</textarea>
+          <p class="hint">{{ t('set.authorization_hint') }}</p>
+        </div>
+        <div class="field">
+          <label for="f_contract_authorization_ar">{{ t('set.authorization_ar') }}</label>
+          <textarea id="f_contract_authorization_ar" name="contract_authorization_ar" rows="5" dir="rtl">{{ settings['contract_authorization_ar'] }}</textarea>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        {{ field('contract_prefix', t('set.contract_prefix'), settings['contract_prefix'],
+                 hint=settings['contract_prefix'] ~ '00001') }}
+        {{ field('next_contract_seq', t('set.next_contract_seq'), settings['next_contract_seq'],
+                 type='number', attrs='min="1" step="1" class="num"') }}
+        {{ field('parts_markup', t('set.parts_markup'), fmt_rate(settings['parts_markup_bp']),
+                 attrs='inputmode="decimal" class="num"', hint=t('set.parts_markup_hint')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.appearance') }}</h2></div>
+    <div class="panel-body">
+      <div class="field" style="max-width:320px">
+        <label for="f_default_language">{{ t('set.default_language') }}</label>
+        <select id="f_default_language" name="default_language">
+          {% for code, name in LANGUAGES.items() %}
+          <option value="{{ code }}" {% if settings['default_language'] == code %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_invoice_footer_en">{{ t('set.footer_en') }}</label>
+          <textarea id="f_invoice_footer_en" name="invoice_footer_en">{{ settings['invoice_footer_en'] }}</textarea>
+          <p class="hint">
+            {{ 'Printed at the bottom of each invoice — warranty terms, thanks, bank details.'
+               if lang == 'en' else 'يُطبع في أسفل كل فاتورة — شروط الضمان أو الشكر أو بيانات الحساب البنكي.' }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="f_invoice_footer_ar">{{ t('set.footer_ar') }}</label>
+          <textarea id="f_invoice_footer_ar" name="invoice_footer_ar" dir="rtl">{{ settings['invoice_footer_ar'] }}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="formactions">
+    <button class="btn accent" type="submit">{{ t('action.save') }}</button>
+  </div>
+</form>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('set.logo') }}</h2></div>
+    <div class="panel-body">
+      <p class="hint" style="margin-block-start:0">{{ t('set.logo_hint') }}</p>
+      {# Its own form: a file upload needs multipart encoding, and keeping it
+         separate means uploading a logo never touches the other settings. #}
+      <form method="post" action="/settings/logo" enctype="multipart/form-data">
+        <div style="display:flex;gap:var(--space-5);align-items:flex-start;flex-wrap:wrap">
+          {% if has_logo %}
+            <img src="{{ logo_url }}" alt="{{ t('set.logo') }}"
+                 style="height:72px;width:auto;max-width:140px;object-fit:contain;
+                        border:1px solid var(--rule);border-radius:var(--radius);
+                        padding:6px;background:#fff">
+          {% endif %}
+          <div style="flex:1 1 260px">
+            <div class="field">
+              <label for="f_logo">{{ t('set.logo_choose') }}</label>
+              <input type="file" id="f_logo" name="logo"
+                     accept="image/png,image/jpeg,image/gif,image/webp" required>
+              {% if not has_logo %}<p class="hint">{{ t('set.logo_none') }}</p>{% endif %}
+              {#
+                A logo with a solid background cannot be used as the faint
+                mark behind the pages -- it comes out as a rectangle. Saying
+                so here is the difference between a setting that looks broken
+                and one that tells you what to do about it.
+              #}
+              {% if has_logo and not watermark_ok %}
+                <p class="hint warn">{{ t('set.logo_opaque') }}</p>
+              {% endif %}
+            </div>
+            <div style="display:flex;gap:var(--space-3);align-items:center">
+              <button class="btn accent" type="submit">
+                {{ t('set.logo_replace') if has_logo else t('set.logo_upload') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      {% if has_logo %}
+      <form method="post" action="/settings/logo/remove"
+            onsubmit="return confirm('{{ t('action.confirm_delete') }}')"
+            style="margin-block-start:var(--space-4)">
+        <button class="btn danger small" type="submit">{{ t('set.logo_remove') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+<section class="panel" style="margin-block-start:var(--space-6)">
+  <div class="panel-head"><h2>{{ t('set.backup') }}</h2></div>
+  <div class="panel-body">
+    {# Two downloads doing different jobs, labelled so nobody grabs the wrong
+       one in a hurry: the zip is what you restore from, the workbook is what
+       you can still read if this software is gone. #}
+    <div class="backup-choice">
+      <div class="backup-option">
+        <a class="btn" href="/settings/backup">{{ t('set.download_backup') }}</a>
+        <p class="hint">{{ t('set.backup_hint') }}</p>
+      </div>
+      <div class="backup-option">
+        <a class="btn" href="/settings/backup.xlsx">{{ t('set.download_excel') }}</a>
+        <p class="hint">{{ t('set.excel_hint') }}</p>
+      </div>
+    </div>
+
+    {#
+      The automatic side of it. A backup nobody can see the state of is a
+      backup nobody finds out has stopped -- which is the failure that
+      matters, because you discover it on the one day you needed it.
+    #}
+    <hr class="rule">
+    <h3 class="subhead">{{ t('set.auto_backup') }}</h3>
+
+    {% if backup.stale %}
+      <p class="hint warn">{{ t('set.backup_stale') }}</p>
+    {% endif %}
+
+    <p class="hint">{{ t('set.auto_backup_hint') }}</p>
+
+    <dl class="facts">
+      <dt>{{ t('set.backup_last') }}</dt>
+      <dd>
+        {% if backup.latest %}
+          {{ backup.latest.day }}
+          <span class="muted">({{ fmt_mb(backup.latest.bytes) }})</span>
+          {% if backup.days_since == 0 %}&mdash; {{ t('set.backup_today') }}{% endif %}
+        {% else %}
+          {{ t('set.backup_none_yet') }}
+        {% endif %}
+      </dd>
+
+      <dt>{{ t('set.backup_kept') }}</dt>
+      <dd>{{ backup.count }} &mdash; {{ fmt_mb(backup.total_bytes) }}</dd>
+
+      <dt>{{ t('set.backup_folder') }}</dt>
+      <dd><code class="path">{{ backup.folder }}</code></dd>
+    </dl>
+
+    <form method="post" action="/settings/backup/now" class="inline-form">
+      <button class="btn" type="submit">{{ t('set.backup_now') }}</button>
+    </form>
+
+    {# Said plainly, because it is the part people get wrong: a copy on the
+       same disk dies with the disk. #}
+    <p class="hint warn">{{ t('set.backup_offsite') }}</p>
+  </div>
+</section>
+
+{# Entering historical invoices. Next to the numbering settings it
+   affects, and worded so the reason to switch it off again is plain. #}
+<section class="panel">
+  <h2>{{ t('set.custom_no') }}</h2>
+  <div class="panel-body">
+    <form method="post" action="/settings/custom-invoice-no" class="inline-form">
+      <div class="check">
+        <input type="checkbox" id="f_custom_no" name="allow_custom_invoice_no"
+               value="1" {% if settings['allow_custom_invoice_no'] %}checked{% endif %}>
+        <label for="f_custom_no">{{ t('set.custom_no') }}</label>
+      </div>
+      <button class="btn" type="submit">{{ t('action.save') }}</button>
+    </form>
+    <p class="hint">{{ t('set.custom_no_hint') }}</p>
+  </div>
+</section>
+
+{# Records. Sits beside backups because it answers the same worry. #}
+<section class="panel">
+  <h2>{{ t('set.protect') }}</h2>
+  <div class="panel-body">
+    <form method="post" action="/settings/protect-records" class="inline-form">
+      <div class="check">
+        <input type="checkbox" id="f_protect" name="protect_records" value="1"
+               {% if settings['protect_records'] %}checked{% endif %}>
+        <label for="f_protect">{{ t('set.protect') }}</label>
+      </div>
+      <button class="btn" type="submit">{{ t('action.save') }}</button>
+    </form>
+    <p class="hint">{{ t('set.protect_hint') }}</p>
+  </div>
+</section>
+
+{# Last on the page on purpose. Nobody needs this until something feels
+   slow, and putting it higher would suggest it is part of the daily job. #}
+<section class="panel">
+  <h2>{{ t('perf.title') }}</h2>
+  <div class="panel-body">
+    <p class="hint">{{ t('perf.lede') }}</p>
+    <p><a class="btn" href="/settings/performance">{{ t('perf.title') }}</a></p>
+  </div>
+</section>
+{% endblock %}

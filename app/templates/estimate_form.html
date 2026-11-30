@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% from "_customer_alert.html" import customer_alert_dialog, customer_option_data with context %}
+{% from "_macros.html" import field with context %}
+{% from "_picker.html" import customer_search with context %}
+{% set editing = estimate is not none %}
+{% block title %}{{ t('est.edit') if editing else t('est.new') }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="/estimates">{{ t('est.title') }}</a>
+  {% if editing %} / <a href="/estimates/{{ estimate['id'] }}">{{ estimate['estimate_no'] }}</a>{% endif %}
+</div>
+
+<div class="pagehead">
+  <div>
+    <h1>{{ t('est.edit') if editing else t('est.new') }}</h1>
+    {% if editing %}<div class="breadcrumb">{{ estimate['estimate_no'] }}</div>{% endif %}
+  </div>
+</div>
+
+{# Same element ids as the invoice editor on purpose: both are driven by
+   static/js/invoice-form.js, so the running totals cannot drift apart. #}
+<form method="post" id="estimate-form"
+      data-vat-aware data-vat-note="{{ t('cust.no_vat_applied') }}"
+      {% if editing %}data-editing{% endif %}
+      action="{{ '/estimates/' ~ estimate['id'] ~ '/edit' if editing else '/estimates/new' }}">
+
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('est.details') }}</h2></div>
+    <div class="panel-body">
+      <div class="grid-2">
+        <div class="field">
+          <label for="f_customer_id">{{ t('inv.customer') }} *</label>
+          {{ customer_search('f_customer_id') }}
+          <select id="f_customer_id" name="customer_id" required>
+            <option value="">{{ t('inv.select_customer') }}</option>
+            {% set chosen_customer = estimate['customer_id'] if editing else preset_customer_id %}
+            {% for c in picker_customers(chosen_customer) %}
+            <option value="{{ c['id'] }}"{{ customer_option_data(c) }} {% if chosen_customer == c['id'] %}selected{% endif %}>
+              {{ loc(c, 'name') }}{% if c['phone'] %} — {{ c['phone'] }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          {{ customer_alert_dialog() }}
+          <p class="hint"><a href="/customers/new">{{ t('cust.new') }}</a></p>
+        </div>
+
+        <div class="field">
+          <label for="f_vehicle_id">{{ t('inv.vehicle') }}</label>
+          {% set chosen_vehicle = estimate['vehicle_id'] if editing else preset_vehicle_id %}
+          <select id="f_vehicle_id" name="vehicle_id">
+            <option value="">{{ t('inv.no_vehicle') }}</option>
+            {% for v in cars_of(chosen_customer) %}
+            <option value="{{ v['id'] }}" data-customer="{{ v['customer_id'] }}"
+                    data-odometer="{{ v['odometer'] or '' }}"
+                    {% if chosen_vehicle == v['id'] %}selected{% endif %}>
+              {{ v['plate_no'] }}{% if v['make'] or v['model'] %} — {{ (v['make'] ~ ' ' ~ v['model']) | trim }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        {{ field('issue_date', t('est.date'),
+                 estimate['issue_date'] if editing else today(), type='date', required=True) }}
+        {{ field('valid_until', t('est.valid_until'),
+                 estimate['valid_until'] if editing else '', type='date',
+                 hint=(('Left blank, it is set to ' ~ validity_days ~ ' days from the date above.')
+                       if lang == 'en' else ('إذا تُرك فارغاً سيُضبط على ' ~ validity_days ~ ' يوماً من التاريخ أعلاه.'))
+                      if validity_days else t('est.validity_note')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t('inv.lines') }}</h2>
+      <button type="button" class="btn small" id="add-line">{{ t('inv.add_line') }}</button>
+    </div>
+    <div class="panel-body">
+      <div class="scrollx">
+        <table id="lines" class="linetable">
+          <thead>
+            <tr>
+              <th class="col-desc">{{ t('inv.description') }}</th>
+              <th style="width:120px">{{ t('cat.unit') }}</th>
+              <th class="col-qty num">{{ t('inv.qty') }}</th>
+              <th class="col-price num">{{ t('inv.unit_price') }}</th>
+              <th class="col-total num">{{ t('inv.line_total') }}</th>
+              <th class="col-kill"></th>
+            </tr>
+          </thead>
+          <tbody id="lines-body">
+            {% for item in items %}
+            <tr class="line-row">
+              <td class="col-desc">
+                <input type="text" name="item_description" class="line-desc" list="catalog-names"
+                       value="{{ item['description'] }}"
+                       placeholder="{{ t('inv.pick_custom') }}">
+                <input type="hidden" name="item_catalog_id" class="line-catalog"
+                       value="{{ item['catalog_item_id'] or '' }}">
+                <input type="hidden" name="item_description_ar" class="line-desc-ar"
+                       value="{{ item['description_ar'] }}">
+                <input type="hidden" name="item_kind" class="line-kind" value="{{ item['kind'] }}">
+              </td>
+              <td>
+                <select name="item_unit" class="line-unit">
+                  {% for u in options.units %}
+                  <option value="{{ u['value'] }}" {% if item['unit'] == u['value'] %}selected{% endif %}>{{ loc(u, 'label_en') }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="text" name="item_qty" class="line-qty num"
+                         value="{{ fmt_qty(item['qty_milli']) }}" inputmode="decimal"></td>
+              <td><input type="text" name="item_price" class="line-price num"
+                         value="{{ from_minor(item['unit_price_minor']) }}" inputmode="decimal"></td>
+              <td class="col-total line-total">0.00</td>
+              <td class="col-kill">
+                <button type="button" class="btn small danger line-remove"
+                        aria-label="{{ t('inv.remove_line') }}">×</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <template id="line-template">
+        <tr class="line-row">
+          <td class="col-desc">
+            <input type="text" name="item_description" class="line-desc" list="catalog-names" value=""
+                   placeholder="{{ t('inv.pick_custom') }}">
+            <input type="hidden" name="item_catalog_id" class="line-catalog" value="">
+            <input type="hidden" name="item_description_ar" class="line-desc-ar" value="">
+            <input type="hidden" name="item_kind" class="line-kind" value="service">
+          </td>
+          <td>
+            <select name="item_unit" class="line-unit">
+              {% for u in options.units %}
+              <option value="{{ u['value'] }}">{{ loc(u, 'label_en') }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="item_qty" class="line-qty num" value="1" inputmode="decimal"></td>
+          <td><input type="text" name="item_price" class="line-price num" value="" inputmode="decimal"></td>
+          <td class="col-total line-total">0.00</td>
+          <td class="col-kill">
+            <button type="button" class="btn small danger line-remove"
+                    aria-label="{{ t('inv.remove_line') }}">×</button>
+          </td>
+        </tr>
+      </template>
+
+      <div class="cols" style="margin-block-start:var(--space-5)">
+        <div>
+          <div class="grid-2">
+            {{ field('vat_rate', t('inv.vat_rate'),
+                     fmt_rate(estimate['vat_rate_bp']) if editing else fmt_rate(default_vat_bp),
+                     attrs='inputmode="decimal" class="num" id="f_vat_rate"') }}
+            {# Amount or percentage, in one control. The figure stored is
+               always the money -- the percentage is remembered so this form
+               can show what was typed, but an issued document must not change
+               its mind about the discount on it because a line was edited. #}
+            <div class="field">
+              <label for="f_discount">{{ t('inv.discount') }}</label>
+              <div class="input-pair">
+                <input type="text" id="f_discount" name="discount" class="num"
+                       inputmode="decimal"
+                       value="{% if editing %}{% if estimate['discount_mode'] == 'percent' and estimate['discount_rate_bp'] %}{{ fmt_rate(estimate['discount_rate_bp']) }}{% elif estimate['discount_minor'] %}{{ from_minor(estimate['discount_minor']) }}{% endif %}{% endif %}">
+                <select name="discount_mode" id="f_discount_mode" aria-label="{{ t('inv.discount_mode') }}">
+                  <option value="amount" {% if not editing or estimate['discount_mode'] != 'percent' %}selected{% endif %}>{{ currency }}</option>
+                  <option value="percent" {% if editing and estimate['discount_mode'] == 'percent' %}selected{% endif %}>%</option>
+                </select>
+              </div>
+              <p class="hint">{{ t('inv.discount_hint') }}</p>
+            </div>
+          </div>
+          <div class="field">
+            {#
+              The same tick-box the invoice has, so a quote and the invoice
+              raised from it are described to the customer in the same words.
+              Ticked, the rate above is ignored and settled at zero in the
+              route -- the quote and its arithmetic must not be able to
+              disagree about whether tax was quoted.
+            #}
+            <div class="check">
+              <input type="checkbox" id="f_exclude_vat" name="exclude_vat" value="1"
+                     {% if editing %}{% if not estimate['vat_rate_bp'] %}checked{% endif %}
+                     {%- elif is_vat_exempt(chosen_customer) %}checked{% endif %}>
+              <label for="f_exclude_vat">{{ t('inv.exclude_vat') }}</label>
+            </div>
+            <div class="check">
+              <input type="checkbox" id="f_include_vat" name="prices_include_vat" value="1"
+                     {% if (editing and estimate['prices_include_vat']) or (not editing and default_include_vat) %}checked{% endif %}>
+              <label for="f_include_vat">{{ t('inv.prices_include_vat') }}</label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f_notes">{{ t('inv.notes') }}</label>
+            <textarea id="f_notes" name="notes">{{ estimate['notes'] if editing else '' }}</textarea>
+          </div>
+        </div>
+
+        <div class="totals" aria-live="polite">
+          <div class="line"><span>{{ t('inv.subtotal') }}</span><span id="t-subtotal">0.00</span></div>
+          <div class="line" id="t-discount-row"><span>{{ t('inv.discount') }}</span><span id="t-discount">0.00</span></div>
+          <div class="line"><span>{{ t('inv.taxable') }}</span><span id="t-taxable">0.00</span></div>
+          <div class="line"><span>{{ t('inv.vat') }} (<span id="t-rate">0</span>%)</span><span id="t-vat">0.00</span></div>
+          <div class="line grand"><span>{{ t('inv.total') }}</span><span id="t-total">0.00</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="formactions">
+    <button class="btn accent" type="submit">{{ t('action.save') }}</button>
+    <a class="btn link spacer" href="{{ '/estimates/' ~ estimate['id'] if editing else '/estimates' }}">{{ t('action.cancel') }}</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static('js/customer-alert.js') }}"></script>
+<script src="{{ static('js/picker.js') }}"></script>
+<script src="{{ static('js/customer-vat.js') }}"></script>
+{# The one list behind every description box on this page. A <datalist> is
+   the browser's own combo box: the field still accepts anything typed, so a
+   custom description needs no second field to live in. #}
+<datalist id="catalog-names">
+  {% for ci in catalog %}<option value="{{ (ci['code'] ~ ' \u2014 ' ~ loc(ci, 'name_en')) if ci['code'] else loc(ci, 'name_en') }}"></option>
+  {% endfor %}
+</datalist>
+
+<script id="catalog-data" type="application/json">{{ catalog_json | tojson }}</script>
+<script src="{{ static('js/money.js') }}"></script>
+<script src="{{ static('js/invoice-form.js') }}"></script>
+{% endblock %}

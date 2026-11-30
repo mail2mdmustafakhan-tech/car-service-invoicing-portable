@@ -1,0 +1,484 @@
+/* ==========================================================================
+   The printed invoice -- A4
+   ==========================================================================
+
+   This is the only thing the customer ever sees, so it is styled as a formal
+   tax document rather than as a web page: black on white, ruled, with the
+   business details and the totals block where an accountant expects them.
+
+   It is used twice: by the browser's print dialogue (which is also how you
+   get a PDF with no extra software), and by WeasyPrint for the download link.
+   Both honour `@page`, so the margins below are the real paper margins.
+   ========================================================================== */
+
+@page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+}
+
+:root {
+    --doc-ink: #000;
+    --doc-soft: #555;
+    --doc-rule: #000;
+    --doc-rule-light: #bbb;
+    --doc-wash: #f2f2f2;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: var(--doc-ink);
+    font-family: "Segoe UI", -apple-system, "Noto Sans Arabic", "Noto Kufi Arabic",
+                 Tahoma, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.38;
+}
+
+.sheet {
+    /* On screen the invoice is shown as a page on a grey desk, so what you
+       see before pressing Print is what comes out of the printer. */
+    width: 210mm;
+    min-height: 297mm;
+    margin: 16px auto;
+    padding: 14mm;
+    background: #fff;
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.16);
+}
+
+.num, td.num, th.num { font-variant-numeric: tabular-nums; text-align: end; }
+
+/* --------------------------------------------------------------------------
+   Masthead: who issued this, and what it is
+   -------------------------------------------------------------------------- */
+
+.doc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10mm;
+    padding-block-end: 3mm;
+    border-block-end: 2px solid var(--doc-rule);
+}
+
+/* The logo sits between the two language blocks of the masthead, as it does
+   on the workshop's printed stationery. */
+.doc-logo { flex: 0 0 auto; align-self: flex-start; padding-block-start: 1mm; }
+.doc-logo img { height: 19mm; width: auto; max-width: 34mm; object-fit: contain; }
+
+.issuer .name { font-size: 15pt; font-weight: 700; line-height: 1.2; }
+.issuer .name-alt { font-size: 12pt; font-weight: 600; }
+.issuer .meta { font-size: 9pt; color: var(--doc-soft); margin-block-start: 2mm; }
+.issuer .meta div { margin-block-start: 0.6mm; }
+
+.doc-title { text-align: end; flex-shrink: 0; }
+.doc-title .kind { font-size: 13pt; font-weight: 700; line-height: 1.25; }
+.doc-title .kind-alt { font-size: 11pt; font-weight: 600; }
+.doc-title .no {
+    font-size: 12pt;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin-block-start: 2mm;
+}
+.doc-title .dates { font-size: 9pt; color: var(--doc-soft); margin-block-start: 1mm; }
+
+/* --------------------------------------------------------------------------
+   Who it is for, and which car
+   -------------------------------------------------------------------------- */
+
+.parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5mm;
+    margin-block: 4mm;
+}
+
+.party { border: 1px solid var(--doc-rule-light); padding: 2.5mm 3mm; }
+.party h4 {
+    margin: 0 0 1.5mm;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-soft);
+    letter-spacing: 0.02em;
+}
+.party .primary { font-weight: 700; font-size: 11pt; }
+.party dl { margin: 1.5mm 0 0; display: grid; grid-template-columns: auto 1fr; gap: 0.6mm 3mm; font-size: 9pt; }
+.party dt { color: var(--doc-soft); white-space: nowrap; }
+.party dd { margin: 0; }
+
+/* --------------------------------------------------------------------------
+   Items
+   -------------------------------------------------------------------------- */
+
+table.items {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block-start: 2mm;
+}
+
+table.items thead th {
+    text-align: start;
+    font-size: 8.5pt;
+    font-weight: 700;
+    padding: 2mm 2.5mm;
+    background: var(--doc-wash);
+    border-block: 1px solid var(--doc-rule);
+}
+table.items thead th.num { text-align: end; }
+
+table.items tbody td {
+    padding: 2mm 2.5mm;
+    border-block-end: 1px solid var(--doc-rule-light);
+    vertical-align: top;
+}
+
+table.items .line-no { width: 10mm; color: var(--doc-soft); }
+table.items .col-qty { width: 18mm; }
+table.items .col-unit { width: 18mm; }
+table.items .col-price { width: 26mm; }
+table.items .col-amount { width: 30mm; }
+/* `plaintext` lets each description find its own direction from its first
+   strong character -- Arabic reads right-to-left inside the block -- while the
+   block itself stays aligned under the English line above it rather than
+   jumping to the opposite edge of the cell. */
+table.items .desc-alt {
+    font-size: 9pt;
+    color: var(--doc-soft);
+    unicode-bidi: isolate;
+    text-align: start;
+}
+
+/* The item code above its description. Monospaced and small: the
+   customer quotes it back over the phone, so the digits have to be
+   unambiguous and a leading zero has to look deliberate. Isolated so a
+   code of digits keeps its order inside an Arabic line. */
+table.items .line-code {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: 8.5pt;
+    color: var(--doc-soft);
+    unicode-bidi: isolate;
+    direction: ltr;
+    text-align: start;
+}
+
+/* Keep a line's two scripts together, and never split the table head. */
+table.items tr { page-break-inside: avoid; }
+table.items thead { display: table-header-group; }
+
+/* --------------------------------------------------------------------------
+   Totals, aligned to the end edge the way a ledger column is
+   -------------------------------------------------------------------------- */
+
+.doc-totals {
+    margin-block-start: 4mm;
+    display: flex;
+    justify-content: flex-end;
+    page-break-inside: avoid;
+}
+
+.doc-totals table { border-collapse: collapse; min-width: 78mm; }
+.doc-totals td { padding: 1.4mm 2.5mm; }
+.doc-totals td:first-child { color: var(--doc-soft); }
+.doc-totals td:last-child { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-totals tr.rule td { border-block-start: 1px solid var(--doc-rule-light); }
+.doc-totals tr.grand td {
+    border-block: 2px solid var(--doc-rule);
+    font-size: 12pt;
+    font-weight: 700;
+    padding-block: 2mm;
+}
+.doc-totals tr.grand td:first-child { color: var(--doc-ink); }
+.doc-totals tr.owed td { font-weight: 700; }
+
+/* --------------------------------------------------------------------------
+   Payments already received, notes, footer
+   -------------------------------------------------------------------------- */
+
+.doc-section { margin-block-start: 4.5mm; page-break-inside: avoid; }
+.doc-section h4 {
+    margin: 0 0 1.5mm;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-soft);
+}
+.doc-section table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.doc-section table td { padding: 1.2mm 2.5mm; border-block-end: 1px solid var(--doc-rule-light); }
+
+.doc-notes { font-size: 9.5pt; white-space: pre-wrap; }
+
+.doc-foot {
+    margin-block-start: 5mm;
+    padding-block-start: 2.5mm;
+    border-block-start: 1px solid var(--doc-rule-light);
+    font-size: 8.5pt;
+    color: var(--doc-soft);
+    display: flex;
+    justify-content: space-between;
+    gap: 6mm;
+}
+
+.signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12mm;
+    margin-block-start: 5mm;
+    page-break-inside: avoid;
+}
+.signature { border-block-start: 1px solid var(--doc-rule); padding-block-start: 1.5mm; font-size: 8.5pt; color: var(--doc-soft); }
+
+/* A void invoice must be unmistakable on paper. */
+.void-stamp {
+    margin-block: 4mm;
+    padding: 2.5mm 4mm;
+    border: 2px solid var(--doc-ink);
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.08em;
+}
+
+.draft-stamp {
+    margin-block: 4mm;
+    padding: 2mm 4mm;
+    border: 1px dashed var(--doc-soft);
+    color: var(--doc-soft);
+    text-align: center;
+    font-size: 9pt;
+}
+
+/* ==========================================================================
+   The repair contract
+   ==========================================================================
+   Laid out to match the workshop's existing paper form, so the people filling
+   it in find everything where they expect it.
+   ========================================================================== */
+
+/* The numbered notice: English and Arabic side by side, as on the paper. */
+.notice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+    margin-block: 2.5mm;
+    padding-block-end: 2.5mm;
+    border-block-end: 1px solid var(--doc-rule-light);
+    font-size: 7.2pt;
+    line-height: 1.25;
+}
+.notice h4 {
+    margin: 0 0 1mm;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-ink);
+}
+.notice ol { margin: 0; padding-inline-start: 4.5mm; }
+/* Arabic documents number their lists with Arabic-Indic digits. */
+.notice .ar ol { list-style-type: arabic-indic; }
+.notice li { margin-block-end: 0.5mm; }
+.notice .ar { direction: rtl; text-align: right; }
+
+/* The document's own title band. */
+.contract-title {
+    text-align: center;
+    margin-block: 2mm 1.5mm;
+}
+.contract-title .en {
+    font-size: 12pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.contract-title .ar { font-size: 12pt; font-weight: 700; }
+
+/* Field rows with a ruled line to write on, as on the paper form. */
+.fields { margin-block: 2mm 3mm; }
+.field-row {
+    display: flex;
+    gap: 3mm;
+    align-items: baseline;
+    margin-block-end: 1.2mm;
+}
+.field-cell { flex: 1 1 0; display: flex; gap: 1.5mm; align-items: baseline; min-width: 0; }
+.field-cell > .label {
+    font-size: 7.2pt;
+    color: var(--doc-soft);
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+.field-cell > .value {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-block-end: 1px dotted var(--doc-soft);
+    padding-block-end: 0.4mm;
+    font-weight: 600;
+    unicode-bidi: plaintext;
+}
+.field-cell.grow { flex: 2 1 0; }
+
+/* Repairs requested / cost / technician's remarks. */
+table.repairs {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block-start: 1mm;
+}
+table.repairs th {
+    font-size: 8pt;
+    font-weight: 700;
+    padding: 1.6mm 2mm;
+    background: var(--doc-wash);
+    border: 1px solid var(--doc-rule);
+    text-align: start;
+}
+table.repairs th.num { text-align: end; }
+table.repairs td {
+    padding: 1.2mm 2mm;
+    border: 1px solid var(--doc-rule-light);
+    vertical-align: top;
+}
+table.repairs td.num { text-align: end; }
+table.repairs .line-no { width: 8mm; color: var(--doc-soft); text-align: center; }
+table.repairs .col-cost { width: 26mm; }
+table.repairs .col-remarks { width: 58mm; }
+table.repairs tr { page-break-inside: avoid; }
+/* Blank rows so the form can still be completed by hand at the counter. */
+table.repairs tr.blank td { height: 5.4mm; }
+
+/* The car, for marking existing damage before work starts. */
+.condition {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5mm;
+    margin-block-start: 4mm;
+    page-break-inside: avoid;
+}
+.condition h4 {
+    margin: 0 0 1.5mm;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-soft);
+}
+.diagram-box { border: 1px solid var(--doc-rule-light); padding: 2mm; }
+.car-diagram { width: 100%; height: auto; display: block; }
+.car-diagram .body {
+    fill: none;
+    stroke: var(--doc-ink);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.car-diagram .panel { fill: none; stroke: var(--doc-rule-light); stroke-width: 1.5; }
+.car-diagram .wheel { fill: var(--doc-wash); stroke: var(--doc-soft); stroke-width: 1.5; }
+.car-diagram .caption { font-size: 7px; fill: var(--doc-soft); }
+.damage-text {
+    border: 1px solid var(--doc-rule-light);
+    padding: 2mm 2.5mm;
+    min-height: 26mm;
+    font-size: 9pt;
+    white-space: pre-wrap;
+    unicode-bidi: plaintext;
+}
+
+/* The spare parts sheet, printed as two blocks side by side like the
+   workshop's own continuation page. */
+.parts-sheet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm;
+    margin-block-start: 2mm;
+}
+table.parts { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+table.parts th {
+    font-size: 7.4pt;
+    font-weight: 700;
+    padding: 1.2mm 1.5mm;
+    border: 1px solid var(--doc-rule);
+    background: var(--doc-wash);
+    text-align: start;
+    line-height: 1.15;
+}
+table.parts th.num { text-align: end; }
+table.parts td {
+    padding: 1.2mm 1.5mm;
+    border: 1px solid var(--doc-rule-light);
+    height: 5.6mm;
+    unicode-bidi: plaintext;
+}
+table.parts td.num { text-align: end; }
+table.parts .col-pn { width: 24mm; }
+table.parts .col-qty { width: 11mm; }
+table.parts .col-price { width: 18mm; }
+
+
+/* The printed pages are laid out left-to-right whatever the interface
+   language (see the note at the top of the print templates), so mixed
+   English/Arabic labels resolve correctly on their own. These isolate values
+   that are wholly Arabic or wholly numeric from the text around them.
+   `isolate` is used rather than `plaintext`: the PDF renderer implements the
+   first and quietly ignores the second. */
+bdi { unicode-bidi: isolate; }
+
+/* --------------------------------------------------------------------------
+   The screen-only toolbar above the page
+   -------------------------------------------------------------------------- */
+
+.print-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #16202b;
+    color: #fff;
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+.print-bar a, .print-bar button {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 13px;
+}
+.print-bar a:hover, .print-bar button:hover { background: rgba(255, 255, 255, 0.14); }
+.print-bar .note { color: rgba(255,255,255,0.65); font-size: 12px; }
+
+body.print-view { background: #e9ebee; }
+
+@media print {
+    .print-bar { display: none !important; }
+    body.print-view { background: #fff; }
+    .sheet {
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+    }
+    a { color: inherit; text-decoration: none; }
+}
+
+/* Known faults noted on the job: an explanation of the bill, printed quietly
+   rather than as a headline. */
+.known-faults { margin: 4mm 0 2mm; font-size: 8.5pt; }
+.known-faults h3 { font-size: 9pt; margin: 0 0 1.5mm; font-weight: 700; }
+.known-faults ul { margin: 0; padding-inline-start: 5mm; }
+.known-faults li { margin-bottom: 0.8mm; }
+.known-faults .note { color: #444; font-style: italic; }
+
+/* ---------------------------------------------------------------------------
+   Vehicle check
+   ---------------------------------------------------------------------------
+   The condition column has to survive a photocopier and a fax machine, which
+   is still how a workshop's paperwork travels. The word does the work; weight
+   and a rule reinforce it. No colour is load-bearing here.
+   --------------------------------------------------------------------------- */
+
+.c-cond { width: 22mm; font-weight: 700; font-size: 8.5pt; letter-spacing: 0.02em; }
+.cond-ok        { color: var(--doc-soft); font-weight: 400; }
+.cond-attention { color: var(--doc-ink); }
+.cond-urgent    { color: var(--doc-ink); text-decoration: underline; text-underline-offset: 2px; }
+.cond-na        { color: var(--doc-soft); font-weight: 400; }
+
+/* A row that needs doing now should be findable at arm's length. */
+tr:has(.cond-urgent) { background: #f4f4f4; }

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_counts.html" import countline with context %}
+{% from "_macros.html" import pill with context %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('ins.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('ins.title') }}</h1>
+    {{ countline(counts_for('inspections'), 'count.inspections') }}
+  </div>
+  <div class="actions"><a class="btn accent" href="/inspections/new">{{ t('ins.new') }}</a></div>
+</div>
+
+<form class="toolbar" method="get" action="/inspections">
+  <input class="grow" type="search" name="q" value="{{ q }}"
+         placeholder="{{ t('ins.search_hint') }}" aria-label="{{ t('action.search') }}">
+  <select name="status" aria-label="{{ t('inv.status') }}">
+    <option value="">{{ t('inv.status') }}: {{ t('status.all') }}</option>
+    {% for s in ['draft', 'checked', 'quoted'] %}
+      <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ t('status.' ~ s) }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">{{ t('action.search') }}</button>
+  {% if q or status %}<a class="btn link" href="/inspections">{{ t('action.clear') }}</a>{% endif %}
+</form>
+
+<div class="panel">
+  {% if inspections %}
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>{{ t('ins.number') }}</th>
+          <th>{{ t('ins.date') }}</th>
+          <th>{{ t('inv.customer') }}</th>
+          <th>{{ t('inv.vehicle') }}</th>
+          <th class="num">{{ t('ins.findings') }}</th>
+          <th class="num">{{ t('ins.quotable') }}</th>
+          <th>{{ t('inv.status') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in inspections %}
+        <tr>
+          <td><a href="/inspections/{{ i['id'] }}">{{ i['inspection_no'] }}</a></td>
+          <td>{{ i['inspected_on'] }}</td>
+          <td>{{ i['customer'] }}</td>
+          <td>
+            {% if i['plate_no'] %}<bdi>{{ i['plate_no'] }}</bdi>
+            <span class="sub">{{ i['make'] }} {{ i['model'] }}</span>{% endif %}
+          </td>
+          <td class="num">
+            {# Urgent and advisory counted apart: "four findings" tells you
+               nothing about whether the car should be driven home. #}
+            {% if i['urgent'] %}<span class="tag urgent">{{ i['urgent'] }} {{ t('ins.urgent') }}</span>{% endif %}
+            {% if i['attention'] %}<span class="tag attention">{{ i['attention'] }} {{ t('ins.attention') }}</span>{% endif %}
+            {% if not i['urgent'] and not i['attention'] %}<span class="sub">{{ t('ins.all_ok') }}</span>{% endif %}
+          </td>
+          <td class="num">{{ '%.2f'|format(i['quotable_value']) if i['quotable_value'] else '—' }}</td>
+          <td>{{ pill(i['status']) }}</td>
+          <td class="num">
+            {% if i['estimate_no'] %}<span class="sub">{{ i['estimate_no'] }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, request) }}
+  {% else %}
+  <div class="panel-body empty">
+    <p>{{ t('ins.none') }}</p>
+    <p class="hint">{{ t('ins.none_hint') }}</p>
+    <a class="btn accent" href="/inspections/new">{{ t('ins.new') }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

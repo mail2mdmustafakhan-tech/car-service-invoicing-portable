@@ -1,0 +1,499 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill with context %}
+{% from "_counts.html" import counttile with context %}
+{% block title %}{{ t('dash.title') }}{% endblock %}
+
+{% block content %}
+{% if not settings['business_name_en'] or settings['business_name_en'] == 'My Auto Service' %}
+  <div class="flash">
+    {{ t('msg.first_run') }}
+    <a href="/settings">{{ t('nav.settings') }}</a>
+  </div>
+{% endif %}
+
+<div class="pagehead">
+  <div>
+    <h1>{{ t('dash.title') }}</h1>
+  </div>
+  <div class="actions">
+    <a class="btn accent" href="/estimates/new">{{ t('dash.new_estimate') }}</a>
+    <a class="btn" href="/contracts/new">{{ t('dash.new_contract') }}</a>
+    <a class="btn" href="/invoices/new">{{ t('dash.quick_new_invoice') }}</a>
+  </div>
+</div>
+
+{# The month's takings and what is still owed: the two numbers the owner
+   checks first. Amber is reserved for money that has not arrived yet. #}
+<div class="figures">
+  <div class="figure">
+    <div class="value">{{ m(stats.month_total_minor) }}</div>
+    <div class="label">{{ t('dash.this_month') }}</div>
+    <div class="sub">{{ stats.month_label }} — {{ stats.month_invoice_count }} {{ t('dash.invoices_count') }}</div>
+  </div>
+
+  <div class="figure owed">
+    <div class="value">{{ m(stats.outstanding_minor) }}</div>
+    <div class="label">{{ t('dash.outstanding') }}</div>
+    <div class="sub">{{ stats.outstanding_count }} {{ t('dash.invoices_count') }}</div>
+  </div>
+
+  <div class="figure">
+    <div class="value">{{ m(stats.month_vat_minor) }}</div>
+    <div class="label">{{ t('dash.vat_collected') }}</div>
+    <div class="sub">
+      {{ t('dash.tax_vs_plain') }}: {{ m_plain(stats.month_tax_minor) }} / {{ m_plain(stats.month_plain_minor) }}
+    </div>
+  </div>
+
+  <div class="figure">
+    <div class="value">{{ stats.open_contract_count }}</div>
+    <div class="label">{{ t('dash.in_workshop') }}</div>
+    <div class="sub">
+      {% if stats.contracts_to_invoice %}{{ stats.contracts_to_invoice }} {{ t('dash.to_invoice') | lower }}{% else %}{{ stats.customer_count }} {{ t('dash.customers') | lower }}{% endif %}
+    </div>
+  </div>
+</div>
+
+{#
+  How much of everything there is, and what state it is in. The same numbers
+  as the line under each list heading, from the same function -- two counts
+  of the same thing that disagree are worse than no count at all.
+
+  Each tile is a link to the list it counts, because the next thing anyone
+  does after reading "3 in workshop" is go and look at the three.
+#}
+<h2 class="section-title">{{ t('dash.whats_on') }}</h2>
+<div class="kpi-row">
+  {{ counttile(counts.inspections, 'count.inspections', '/inspections', 'inspections') }}
+  {{ counttile(counts.estimates,   'count.estimates',   '/estimates') }}
+  {{ counttile(counts.contracts,   'count.contracts',   '/contracts') }}
+  {{ counttile(counts.invoices,    'count.invoices',    '/invoices') }}
+</div>
+<div class="kpi-row">
+  {% if alerts.total %}
+    {#
+      Only here when there is something to say. A tile reading "0 flagged"
+      every day is a tile people stop seeing, and this is the one that must
+      still register on the day it turns into a 1.
+    #}
+    <a class="kpi kpi-flagged" href="/customers/flagged">
+      <span class="kpi-figure">{{ alerts.total }}</span>
+      <span class="kpi-label">{{ t('alert.flagged') }}</span>
+      <span class="kpi-parts">
+        {% if alerts.refuse %}<span>{{ alerts.refuse }} {{ t('alert.refuse') }}</span>{% endif %}
+        {% if alerts.check %}<span>{{ alerts.check }} {{ t('alert.check') }}</span>{% endif %}
+        {% if alerts.note %}<span>{{ alerts.note }} {{ t('alert.note') }}</span>{% endif %}
+      </span>
+    </a>
+  {% endif %}
+  {{ counttile(counts.customers, 'count.customers', '/customers', 'customers') }}
+  {{ counttile(counts.vehicles,  'count.vehicles',  '/vehicles') }}
+  {{ counttile(counts.catalog,   'count.catalog',   '/catalog') }}
+  {{ counttile(counts.issues,    'count.issues',    '/issues') }}
+</div>
+
+{% if waiting_estimates %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ t('dash.estimates_waiting') }}</h2>
+    <a class="btn small" href="/estimates">{{ t('action.view') }}</a>
+  </div>
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>{{ t('est.number') }}</th>
+          <th>{{ t('inv.customer') }}</th>
+          <th>{{ t('est.valid_until') }}</th>
+          <th class="num">{{ t('inv.total') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in waiting_estimates %}
+        <tr>
+          <td class="tight"><a href="/estimates/{{ e['id'] }}">{{ e['estimate_no'] }}</a></td>
+          <td>{{ e['customer_name'] }}</td>
+          <td class="tight">
+            {{ e['valid_until'] or '—' }}
+            {% if e['is_expired'] %}<div class="secondary">{{ t('est.expired') }}</div>{% endif %}
+          </td>
+          <td class="num">{{ m(e['total_minor']) }}</td>
+          <td class="tight"><span class="pill {{ e['status'] }}">{{ t('status.' ~ e['status']) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if in_workshop %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ t('dash.in_workshop') }}</h2>
+    <a class="btn small" href="/contracts?status=open">{{ t('action.view') }}</a>
+  </div>
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>{{ t('con.number') }}</th>
+          <th>{{ t('inv.customer') }}</th>
+          <th>{{ t('inv.vehicle') }}</th>
+          <th>{{ t('con.date_in') }}</th>
+          <th class="num">{{ t('con.estimate_total') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in in_workshop %}
+        <tr>
+          <td class="tight"><a href="/contracts/{{ c['id'] }}">{{ c['contract_no'] }}</a></td>
+          <td>{{ c['customer_name'] }}</td>
+          <td class="tight">
+            {{ c['vehicle_plate'] or '—' }}
+            {% if c['vehicle_description'] %}<div class="secondary">{{ c['vehicle_description'] }}</div>{% endif %}
+          </td>
+          <td class="tight">
+            {{ c['date_in'] }}
+            {% if c['days_in_workshop'] and c['days_in_workshop'] > 2 %}
+              <div class="secondary">{{ c['days_in_workshop'] }} {{ t('con.days_in') | lower }}</div>
+            {% endif %}
+          </td>
+          <td class="num">{{ m((c['estimate_total'] * 100) | round | int) }}</td>
+          <td class="tight">
+            {% if not c['customer_signed'] %}<span class="pill unpaid">{{ t('con.not_signed') }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t('dash.recent_invoices') }}</h2>
+      <a class="btn small" href="/invoices">{{ t('action.view') }}</a>
+    </div>
+    {% if recent %}
+      <div class="panel-body tight scrollx">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>{{ t('inv.number') }}</th>
+              <th>{{ t('inv.customer') }}</th>
+              <th class="num">{{ t('inv.total') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in recent %}
+            <tr>
+              <td class="tight">
+                <a href="/invoices/{{ inv['id'] }}">{{ inv['invoice_no'] }}</a>
+                <div class="secondary">{{ inv['issue_date'] }}</div>
+              </td>
+              <td>
+                {{ inv['customer_name'] }}
+                {% if inv['vehicle_plate'] %}<div class="secondary">{{ inv['vehicle_plate'] }}</div>{% endif %}
+              </td>
+              <td class="num">{{ m(inv['total_minor']) }}</td>
+              <td class="tight">{{ pill(inv['payment_state']) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>{{ t('dash.nothing_yet') }}</p>
+        <a class="btn primary" href="/customers/new">{{ t('cust.new') }}</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t('dash.unpaid') }}</h2>
+      {% if unpaid %}<a class="btn small" href="/invoices?state=unpaid">{{ t('action.view') }}</a>{% endif %}
+    </div>
+    {% if unpaid %}
+      <div class="panel-body tight scrollx">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>{{ t('inv.number') }}</th>
+              <th>{{ t('inv.customer') }}</th>
+              <th class="num">{{ t('inv.balance') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in unpaid %}
+            <tr>
+              <td class="tight">
+                <a href="/invoices/{{ inv['id'] }}">{{ inv['invoice_no'] }}</a>
+                <div class="secondary">{{ inv['issue_date'] }}</div>
+              </td>
+              <td>{{ inv['customer_name'] }}</td>
+              <td class="num">{{ m(inv['total_minor'] - inv['paid_minor']) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><p>{{ t('msg.no_results') }}</p></div>
+    {% endif %}
+  </section>
+</div>
+
+{% if revenue | length > 1 %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('dash.revenue_by_month') }}</h2></div>
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>{{ t('inv.date') }}</th>
+          <th class="num">{{ t('dash.invoices_count') }}</th>
+          <th style="width:45%"></th>
+          <th class="num">{{ t('inv.total') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set peak = revenue | map(attribute='total_minor') | max %}
+        {% for row in revenue %}
+        <tr>
+          <td class="tight">{{ row['month'] }}</td>
+          <td class="num">{{ row['invoice_count'] }}</td>
+          {# A proportional rule in its own column: the shape of the trend,
+             readable at a glance, without pulling in a charting library. #}
+          <td>
+            <div style="height:3px;background:var(--rule)">
+              <div style="height:3px;background:var(--ink);width:{{ (row['total_minor'] / peak * 100) | round(1) if peak else 0 }}%"></div>
+            </div>
+          </td>
+          <td class="num">{{ m(row['total_minor']) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{# ---- Advanced analytics ---------------------------------------------------
+   A <details> element, closed on arrival. No JavaScript: the browser has done
+   collapsible sections natively for years, it works with the keyboard and a
+   screen reader without any help, and it still opens if a script fails.
+
+   Every chart here is either comparing magnitudes or showing one quantity
+   over time, so all of them use one hue, more-is-darker, and every bar
+   carries its name and figure as text. Nobody is asked to tell two colours
+   apart to read any of this. #}
+{# Open on arrival when a filter is in force: a filtered section that is
+   still folded away looks as though the filter did nothing. #}
+<details class="analytics" id="analytics"{% if analytics['make'] %} open{% endif %}>
+  <summary>
+    <span class="analytics-title">{{ t('dash.advanced') }}</span>
+    <span class="hint">{{ t('dash.advanced_hint') }}</span>
+  </summary>
+
+  <div class="analytics-body">
+    <div class="statrow">
+      <div class="stat">
+        <div class="stat-value">{{ analytics['activity']['total'] }}</div>
+        <div class="stat-label">{{ t('dash.customers_total') }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">{{ analytics['activity']['active'] }}</div>
+        <div class="stat-label">{{ t('dash.customers_active') }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">{{ analytics['activity']['dormant'] }}</div>
+        <div class="stat-label">{{ t('dash.customers_dormant') }}</div>
+      </div>
+    </div>
+
+    {#
+      Narrow the car charts to one make. The make and fleet-share charts
+      above are how somebody picks a make in the first place, so they always
+      show everything; this filters the breakdowns underneath them.
+
+      A plain form with a submit button, so it works without JavaScript and
+      the filtered view has an address that can be bookmarked or sent on.
+
+      It submits to #analytics rather than to "/". Applying a filter reloads
+      the dashboard, and a reload starts at the top of the page -- so the
+      charts somebody was looking at when they pressed Apply ended up a
+      screen and a half below them, and the filter appeared to have done
+      nothing. A GET form keeps the fragment of its action and replaces only
+      the query, so the filtered page opens at the panel that was filtered.
+    #}
+    <form method="get" action="/#analytics" class="filterbar" id="chart-filter">
+      <label for="f_chart_make">{{ t('dash.filter_make') }}</label>
+      <select id="f_chart_make" name="make">
+        <option value="">{{ t('dash.all_makes') }}</option>
+        {% for m in analytics['makes'] %}
+          <option value="{{ m }}" {% if analytics['make'] == m %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn" type="submit">{{ t('action.apply') }}</button>
+      {% if analytics['make'] %}
+        <a class="btn link" href="/#analytics">{{ t('action.clear') }}</a>
+        <span class="filter-note">{{ t('dash.showing_only') }} <b>{{ analytics['make'] }}</b></span>
+      {% endif %}
+    </form>
+
+    <div class="chartgrid">
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.owed_trend') }}</h2></div>
+        <div class="panel-body">
+          {{ trend_chart(analytics['owed_trend'], title=t('dash.owed_trend'),
+                         unit=currency, empty=t('dash.not_enough')) | safe }}
+          <p class="hint">{{ t('dash.owed_trend_hint') }}</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.invoiced_trend') }}</h2></div>
+        <div class="panel-body">
+          {{ trend_chart(analytics['invoiced_trend'], title=t('dash.invoiced_trend'),
+                         unit=currency, empty=t('dash.not_enough')) | safe }}
+          <p class="hint">{{ t('dash.invoiced_trend_hint') }}</p>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.by_make') }}</h2></div>
+        <div class="panel-body">
+          {{ meter_list(analytics['by_make'], title=t('dash.by_make'),
+                        empty=t('dash.no_cars'), label_width=120) | safe }}
+        </div>
+      </section>
+
+      {#
+        The same numbers as a share of the whole fleet. The bars answer
+        "which makes, in what order"; this answers "how much of the work is
+        BMW" -- a different question, which is why both are here rather than
+        one replacing the other. Capped at six slices with the tail folded
+        into Other, because below that the slices are slivers.
+      #}
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.make_share') }}</h2></div>
+        <div class="panel-body">
+          {{ donut(analytics['by_make'], title=t('dash.make_share'),
+                   centre_label=counts.vehicles.total | string,
+                   empty=t('dash.no_cars'), other_label=t('dash.other')) | safe }}
+          <p class="hint">{{ t('dash.make_share_hint') }}</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.by_model') }}</h2></div>
+        <div class="panel-body">
+          {{ meter_list(analytics['by_model'], title=t('dash.by_model'),
+                        empty=t('dash.no_cars'), label_width=120) | safe }}
+          {% if analytics['without_model'] %}
+            {# Cars with no model recorded are not counted above. They used
+               to be, which put 979 of them under a bare "BMW" at the top of
+               a chart about models. #}
+            <p class="hint">{{ analytics['without_model'] }} {{ t('dash.no_model_note') }}</p>
+          {% endif %}
+        </div>
+      </section>
+      {#
+        Year and colour, the two things a register records about every car
+        and nothing had ever asked about.
+      #}
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.by_age') }}</h2></div>
+        <div class="panel-body">
+          {{ meter_list(analytics['by_age'], title=t('dash.by_age'),
+                        empty=t('dash.no_cars'), label_width=110) | safe }}
+          <p class="hint">{{ t('dash.by_age_hint') }}</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.by_colour') }}</h2></div>
+        <div class="panel-body">
+          {{ donut(analytics['by_colour'], title=t('dash.by_colour'),
+                   centre_label=analytics['coloured_cars'] | string,
+                   empty=t('dash.no_cars'), other_label=t('dash.other_colours')) | safe }}
+          {% if analytics['odd_colours'] %}
+            {# Model codes typed where the colour goes. Counting them is how
+               somebody who knows the cars finds out there is tidying to do. #}
+            <p class="hint">{{ analytics['odd_colours'] }} {{ t('dash.odd_colours') }}
+               <a href="/vehicles/tidy">{{ t('tidy.title') }}</a></p>
+          {% endif %}
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.by_category') }}</h2></div>
+        <div class="panel-body">
+          {{ meter_list(analytics['by_category'], title=t('dash.by_category'),
+                        empty=t('dash.no_customers')) | safe }}
+          <p class="hint">{{ t('dash.by_category_hint') }}</p>
+        </div>
+      </section>
+
+      {% if alerts.total %}
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('alert.flagged_title') }}</h2></div>
+        <div class="panel-body">
+          {{ donut([
+               (t('alert.refuse'), alerts.refuse),
+               (t('alert.check'),  alerts.check),
+               (t('alert.note'),   alerts.note),
+             ], title=t('alert.flagged_title'),
+             centre_label=alerts.total | string,
+             empty=t('alert.none_flagged')) | safe }}
+          <p class="hint"><a href="/customers/flagged">{{ t('dash.see_flagged') }}</a></p>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-head"><h2>{{ t('dash.known_faults') }}</h2></div>
+        <div class="panel-body">
+          {{ meter_list(analytics['faults'], title=t('dash.known_faults'),
+                        empty=t('dash.no_faults'), label_width=250) | safe }}
+          <p class="hint">{{ t('dash.known_faults_hint') }}</p>
+        </div>
+      </section>
+    </div>
+
+    {% if analytics['top_customers'] %}
+    <section class="panel">
+      <div class="panel-head"><h2>{{ t('dash.top_customers') }}</h2></div>
+      <div class="panel-body tight scrollx">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>{{ t('cust.title') }}</th>
+              <th>{{ t('cust.category') }}</th>
+              <th class="num">{{ t('dash.invoice_count') }}</th>
+              <th class="num">{{ t('inv.total') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analytics['top_customers'] %}
+              <tr>
+                <td><a href="/customers/{{ row['id'] }}">{{ row['name'] }}</a></td>
+                <td>{{ opt_label('customer_types', row['category']) }}</td>
+                <td class="num">{{ row['invoices'] }}</td>
+                <td class="num">{{ from_minor(row['total_minor']) }} {{ currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</details>
+{% endblock %}

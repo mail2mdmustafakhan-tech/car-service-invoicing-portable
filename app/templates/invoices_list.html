@@ -10,24 +10,24 @@
     <h1>{{ t('inv.title') }}</h1>
     {{ countline(counts_for('invoices'), 'count.invoices') }}
   </div>
-  <div class="actions"><a class="btn" href="/invoices/quick">{{ t('quick.title') }}</a><a class="btn accent" href="/invoices/new">{{ t('inv.new') }}</a></div>
+  <div class="actions"><a class="btn" href="/receivables">{{ t('ar.title') }}</a><a class="btn" href="/invoices/quick">{{ t('quick.title') }}</a><a class="btn accent" href="/invoices/new">{{ t('inv.new') }}</a></div>
 </div>
 
 <form class="toolbar" method="get" action="/invoices">
-  <input class="grow" type="search" name="q" value="{{ q }}"
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}"
          placeholder="{{ t('inv.search_hint') }}" aria-label="{{ t('action.search') }}">
 
   <select name="status" aria-label="{{ t('inv.status') }}">
     <option value="">{{ t('inv.status') }}: {{ t('status.all') }}</option>
-    {% for s in ['draft', 'issued', 'void'] %}
-    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ t('status.' ~ s) }}</option>
+    {% for s in fixed_options.invoice_statuses %}
+    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ fixed_label('invoice_statuses', s) }}</option>
     {% endfor %}
   </select>
 
   <select name="state" aria-label="{{ t('pay.title') }}">
     <option value="">{{ t('pay.title') }}: {{ t('status.all') }}</option>
-    {% for s in ['unpaid', 'partially_paid', 'paid'] %}
-    <option value="{{ s }}" {% if state == s %}selected{% endif %}>{{ t('status.' ~ s) }}</option>
+    {% for s in fixed_options.payment_states %}
+    <option value="{{ s }}" {% if state == s %}selected{% endif %}>{{ fixed_label('payment_states', s) }}</option>
     {% endfor %}
   </select>
 

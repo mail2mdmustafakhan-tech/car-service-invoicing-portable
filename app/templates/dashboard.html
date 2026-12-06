@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pill with context %}
 {% from "_counts.html" import counttile with context %}
+{% from "_dashboard_section.html" import section_summary with context %}
 {% block title %}{{ t('dash.title') }}{% endblock %}
 
 {% block content %}
@@ -12,10 +13,14 @@
 {% endif %}
 
 <div class="pagehead">
-  <div>
+  <div class="dashboard-heading">
+    {% if watermark_ok %}<span class="dashboard-watermark" aria-hidden="true"></span>{% endif %}
     <h1>{{ t('dash.title') }}</h1>
+    {% if watermark_ok %}<span class="dashboard-watermark" aria-hidden="true"></span>{% endif %}
   </div>
   <div class="actions">
+    <a class="btn" href="/notifications">{{ t('notice.title') }}{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+    <a class="btn" href="/receivables">{{ t('ar.title') }}</a>
     <a class="btn accent" href="/estimates/new">{{ t('dash.new_estimate') }}</a>
     <a class="btn" href="/contracts/new">{{ t('dash.new_contract') }}</a>
     <a class="btn" href="/invoices/new">{{ t('dash.quick_new_invoice') }}</a>
@@ -251,41 +256,6 @@
   </section>
 </div>
 
-{% if revenue | length > 1 %}
-<section class="panel">
-  <div class="panel-head"><h2>{{ t('dash.revenue_by_month') }}</h2></div>
-  <div class="panel-body tight scrollx">
-    <table class="ledger">
-      <thead>
-        <tr>
-          <th>{{ t('inv.date') }}</th>
-          <th class="num">{{ t('dash.invoices_count') }}</th>
-          <th style="width:45%"></th>
-          <th class="num">{{ t('inv.total') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% set peak = revenue | map(attribute='total_minor') | max %}
-        {% for row in revenue %}
-        <tr>
-          <td class="tight">{{ row['month'] }}</td>
-          <td class="num">{{ row['invoice_count'] }}</td>
-          {# A proportional rule in its own column: the shape of the trend,
-             readable at a glance, without pulling in a charting library. #}
-          <td>
-            <div style="height:3px;background:var(--rule)">
-              <div style="height:3px;background:var(--ink);width:{{ (row['total_minor'] / peak * 100) | round(1) if peak else 0 }}%"></div>
-            </div>
-          </td>
-          <td class="num">{{ m(row['total_minor']) }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
-
 {# ---- Advanced analytics ---------------------------------------------------
    A <details> element, closed on arrival. No JavaScript: the browser has done
    collapsible sections natively for years, it works with the keyboard and a
@@ -297,11 +267,9 @@
    apart to read any of this. #}
 {# Open on arrival when a filter is in force: a filtered section that is
    still folded away looks as though the filter did nothing. #}
-<details class="analytics" id="analytics"{% if analytics['make'] %} open{% endif %}>
-  <summary>
-    <span class="analytics-title">{{ t('dash.advanced') }}</span>
-    <span class="hint">{{ t('dash.advanced_hint') }}</span>
-  </summary>
+<section class="dashboard-statistics" aria-labelledby="workshop-register-title">
+<details class="analytics dashboard-disclosure" id="analytics"{% if analytics['make'] %} open{% endif %}>
+  {{ section_summary(t('report.register'), 'workshop-register-title', t('report.register_hint')) }}
 
   <div class="analytics-body">
     <div class="statrow">
@@ -335,6 +303,9 @@
       the query, so the filtered page opens at the panel that was filtered.
     #}
     <form method="get" action="/#analytics" class="filterbar" id="chart-filter">
+      {% for key in ('view', 'period', 'compare', 'report_make', 'report_category', 'report_type', 'report_currency') %}
+        {% if request.query_params.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.query_params.get(key) }}">{% endif %}
+      {% endfor %}
       <label for="f_chart_make">{{ t('dash.filter_make') }}</label>
       <select id="f_chart_make" name="make">
         <option value="">{{ t('dash.all_makes') }}</option>
@@ -350,23 +321,6 @@
     </form>
 
     <div class="chartgrid">
-      <section class="panel">
-        <div class="panel-head"><h2>{{ t('dash.owed_trend') }}</h2></div>
-        <div class="panel-body">
-          {{ trend_chart(analytics['owed_trend'], title=t('dash.owed_trend'),
-                         unit=currency, empty=t('dash.not_enough')) | safe }}
-          <p class="hint">{{ t('dash.owed_trend_hint') }}</p>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head"><h2>{{ t('dash.invoiced_trend') }}</h2></div>
-        <div class="panel-body">
-          {{ trend_chart(analytics['invoiced_trend'], title=t('dash.invoiced_trend'),
-                         unit=currency, empty=t('dash.not_enough')) | safe }}
-          <p class="hint">{{ t('dash.invoiced_trend_hint') }}</p>
-        </div>
-      </section>
       <section class="panel">
         <div class="panel-head"><h2>{{ t('dash.by_make') }}</h2></div>
         <div class="panel-body">
@@ -496,4 +450,13 @@
     {% endif %}
   </div>
 </details>
+</section>
+
+<section class="dashboard-statistics" aria-labelledby="dashboard-report-title">
+  {% include "_dashboard_report.html" %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static('js/dashboard-report.js') }}"></script>
 {% endblock %}

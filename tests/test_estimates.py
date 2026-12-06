@@ -8,6 +8,8 @@ plain invoice never prints as a tax invoice.
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from app import repository as repo
@@ -262,8 +264,9 @@ def test_a_plain_invoice_carries_no_vat(conn):
 def test_both_kinds_are_recorded_and_reported(conn):
     """A plain invoice is still a sale. It must not vanish from the figures."""
     customer_id = repo.create_customer(conn, {"name": "Ahmed"})
-    _invoice(conn, customer_id)
-    _invoice(conn, customer_id, doc_type="plain", vat_rate_bp=0)
+    issue_date = date.today().isoformat()
+    _invoice(conn, customer_id, issue_date=issue_date)
+    _invoice(conn, customer_id, issue_date=issue_date, doc_type="plain", vat_rate_bp=0)
 
     stats = repo.dashboard_stats(conn)
     assert stats["month_invoice_count"] == 2
@@ -386,6 +389,24 @@ def test_estimate_filters_narrow_the_list(shop):
 
     assert "EST-00002" not in shop.get("/estimates?status=approved").text
     assert "EST-00001" not in shop.get("/estimates?status=draft").text
+
+
+def test_estimate_search_matches_localised_name_phone_and_compact_plate(shop, web_db):
+    from app.db import session
+
+    with session(web_db) as conn:
+        repo.update_customer(conn, 1, {"name_ar": "منارة التجربة", "phone": "055 608 2917"})
+
+    shop.post("/estimates/new", data=_estimate_payload())
+    for query in ("  منارة التجربة  ", "0556082917", "TEST1"):
+        result = shop.get("/estimates", params={"q": query})
+        assert result.status_code == 200
+        assert "EST-00001" in result.text
+    assert "EST-00001" not in shop.get("/estimates", params={"q": "%"}).text
+
+    shop.get("/lang/ar")
+    results = shop.get("/api/customers", params={"q": "0556082917"}).json()
+    assert results[0]["label"] == "منارة التجربة — 055 608 2917"
 
 
 def test_the_send_button_sits_beside_print_at_every_stage(shop):

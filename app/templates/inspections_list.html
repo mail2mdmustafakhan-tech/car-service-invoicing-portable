@@ -14,12 +14,12 @@
 </div>
 
 <form class="toolbar" method="get" action="/inspections">
-  <input class="grow" type="search" name="q" value="{{ q }}"
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}"
          placeholder="{{ t('ins.search_hint') }}" aria-label="{{ t('action.search') }}">
   <select name="status" aria-label="{{ t('inv.status') }}">
     <option value="">{{ t('inv.status') }}: {{ t('status.all') }}</option>
-    {% for s in ['draft', 'checked', 'quoted'] %}
-      <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ t('status.' ~ s) }}</option>
+    {% for s in fixed_options.inspection_statuses %}
+      <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ fixed_label('inspection_statuses', s) }}</option>
     {% endfor %}
   </select>
   <button class="btn" type="submit">{{ t('action.search') }}</button>

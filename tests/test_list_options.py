@@ -176,3 +176,71 @@ def test_enter_in_a_label_saves_rather_than_deletes(shop):
     first_delete = form.index("/delete") if "/delete" in form else len(form)
     assert first_submit < first_delete
     assert "default-submit" in form
+
+
+
+def test_dropdown_directory_contains_workflow_and_record_sources(shop):
+    from app import dropdowns
+
+    page = shop.get("/settings/lists")
+    assert page.status_code == 200
+    for name in (*repo.OPTION_LISTS, *dropdowns.FIXED_OPTIONS, *dropdowns.RECORD_SOURCES):
+        assert f'href="/settings/lists?list_name={name}#list-details"' in page.text
+        assert f">lists.{name}<" not in page.text
+
+    for name, choices in dropdowns.FIXED_OPTIONS.items():
+        workflow = shop.get(f"/settings/lists?list_name={name}")
+        assert workflow.status_code == 200
+        assert 'action="/settings/lists/fixed"' in workflow.text
+        for value in choices:
+            assert f'name="value" value="{value}"' in workflow.text
+        assert 'action="/settings/lists/add"' not in workflow.text
+
+    customers = shop.get("/settings/lists?list_name=customer_records")
+    assert 'href="/customers">Customers</a>' in customers.text
+
+
+def test_issue_make_suggestion_is_editable_and_reaches_the_form(shop):
+    shop.post("/settings/lists/add", data={
+        "list_name": "issue_makes", "value": "Genesis", "label_en": "Genesis",
+    })
+    page = shop.get("/issues/new")
+    assert page.status_code == 200
+    assert '<option value="Genesis" label="Genesis"></option>' in page.text
+
+
+def test_workflow_overrides_keep_codes_and_fall_back_per_language(shop):
+    data = {
+        "list_name": "whatsapp_types",
+        "value": ["reminder", "offer", "greeting", "appointment", "follow_up"],
+        "label_en": ["Workshop follow-up", "", "", "", ""],
+        "label_ar": ["", "", "", "", ""],
+    }
+    response = shop.post("/settings/lists/fixed", data=data)
+    assert response.status_code == 200
+    assert "Workshop follow-up" in response.text
+    page = shop.get("/settings/whatsapp")
+    assert '<option value="reminder" selected>Workshop follow-up</option>' in page.text
+    shop.get("/lang/ar")
+    assert "تذكير بالصيانة" in shop.get("/settings/whatsapp").text
+    shop.get("/lang/en")
+
+    data["value"][0] = "nonexistent_status"
+    shop.post("/settings/lists/fixed", data=data)
+    assert "Workshop follow-up" in shop.get("/settings/whatsapp").text
+
+    data["value"][0] = "reminder"
+    data["label_en"][0] = ""
+    shop.post("/settings/lists/fixed", data=data)
+    assert '<option value="reminder" selected>Service reminder</option>' in shop.get("/settings/whatsapp").text
+
+
+def test_blank_warning_code_is_preserved_when_its_label_changes(shop):
+    response = shop.post("/settings/lists/fixed", data={
+        "list_name": "customer_alerts", "value": ["", "note", "check", "refuse"],
+        "label_en": ["Clear", "", "Verify", ""], "label_ar": ["", "", "", ""],
+    })
+    assert response.status_code == 200
+    assert "Clear" in response.text
+    assert '<option value="">Clear</option>' in shop.get("/customers/new").text
+    assert "Verify" in shop.get("/customers").text

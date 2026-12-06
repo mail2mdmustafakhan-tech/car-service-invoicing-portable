@@ -41,6 +41,7 @@ apart.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from html import escape
 
 #: Slice colours, in fixed order, for the donut -- the only chart here that
@@ -78,6 +79,17 @@ def _fmt(value: float) -> str:
     return f"{value:,.1f}"
 
 
+def column_axis(amounts: list[int]) -> tuple[int, ...]:
+    """Five evenly spaced ticks from a rounded upper bound to zero."""
+    target = (max(amounts, default=0) + 3) // 4 or 25
+    magnitude = 10 ** (len(str(target)) - 1)
+    step = next(
+        candidate for candidate in (magnitude, 2 * magnitude, 5 * magnitude, 10 * magnitude)
+        if candidate >= target
+    )
+    return tuple(step * multiple for multiple in range(4, -1, -1))
+
+
 def meter_list(
     rows: list[tuple[str, float]],
     *,
@@ -85,6 +97,7 @@ def meter_list(
     unit: str = "",
     empty: str = "Nothing to show yet.",
     label_width: int = 150,
+    formatter: Callable[[float], str] | None = None,
 ) -> str:
     """Named rows, each with a bar and its figure. Bars share one baseline.
 
@@ -133,7 +146,7 @@ def meter_list(
         share = (value / highest) * 100 if highest else 0
         width = max(share, 1.5) if value else 0
         top = " is-top" if value == highest and value else ""
-        figure = f"{_fmt(value)}{' ' + unit if unit else ''}"
+        figure = formatter(value) if formatter else f"{_fmt(value)}{' ' + unit if unit else ''}"
         parts.append(
             f'<li class="meter-row{top}">'
             f'<span class="meter-name">{escape(str(label))}</span>'

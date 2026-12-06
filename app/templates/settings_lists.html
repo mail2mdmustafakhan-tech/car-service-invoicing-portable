@@ -1,16 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t('lists.title') }}{% endblock %}
 
-{#
-  One screen for every dropdown in the application.
-
-  The stored value is shown but never editable. Renaming it would leave every
-  invoice, part and payment that already records the old one pointing at
-  nothing -- the label can say anything, but the value is what the documents
-  are written in. To retire a choice, switch it off: it stops being offered
-  on new work and the documents that already use it keep their words.
-#}
-
 {% block content %}
 <div class="pagehead">
   <div>
@@ -22,15 +12,70 @@
   </div>
 </div>
 
-<nav class="listtabs" aria-label="{{ t('lists.title') }}">
-  {% for name, label in lists.items() %}
-    <a href="/settings/lists?list_name={{ name }}"
-       class="{{ 'active' if name == list_name else '' }}">{{ t('lists.' ~ name) }}</a>
+<nav class="listdirectory" aria-label="{{ t('lists.title') }}">
+  {% for key, entries in groups.items() %}
+  <section aria-labelledby="list-group-{{ key }}">
+    <h2 id="list-group-{{ key }}">{{ t('lists.group_' ~ key) }}</h2>
+    <div class="listtabs">
+      {% for name in entries %}
+        <a href="/settings/lists?list_name={{ name }}#list-details"
+           {% if name == list_name %}class="active" aria-current="page"{% endif %}>{{ t('lists.' ~ name) }}</a>
+      {% endfor %}
+    </div>
+  </section>
   {% endfor %}
 </nav>
 
+<div id="list-details" tabindex="-1">
+{% if group == 'workflow' %}
+<form method="post" action="/settings/lists/fixed">
+  <section class="panel">
+    <div class="panel-head"><h2>{{ t('lists.' ~ list_name) }}</h2></div>
+    <input type="hidden" name="list_name" value="{{ list_name }}">
+    <p class="panel-body hint">{{ t('lists.workflow_hint') }}</p>
+    <div class="scrollx">
+      <table class="ledger">
+        <thead>
+          <tr><th scope="col">{{ t('lists.stored') }}</th>
+              <th scope="col">{{ t('lists.label_en') }}</th>
+              <th scope="col">{{ t('lists.label_ar') }}</th></tr>
+        </thead>
+        <tbody>
+          {% for code, translation in fixed_options[list_name].items() %}
+          {% set row = overrides.get(code) %}
+          <tr>
+            <th scope="row"><code class="stored">{{ code or '—' }}</code></th>
+            <td>
+              <input type="hidden" name="value" value="{{ code }}">
+              <input name="label_en" type="text" maxlength="120"
+                     value="{{ row['label_en'] if row else '' }}" placeholder="{{ translate(translation, 'en') }}"
+                     aria-label="{{ translate(translation, 'en') }} ({{ t('lists.label_en') }})">
+            </td>
+            <td>
+              <input name="label_ar" type="text" maxlength="120" dir="rtl"
+                     value="{{ row['label_ar'] if row else '' }}" placeholder="{{ translate(translation, 'ar') }}"
+                     aria-label="{{ translate(translation, 'ar') }} ({{ t('lists.label_ar') }})">
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="panel-body"><button class="btn accent" type="submit">{{ t('action.save') }}</button></div>
+  </section>
+</form>
+{% elif group == 'records' %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('lists.' ~ list_name) }}</h2></div>
+  <div class="panel-body">
+    <p>{{ t('lists.source_' ~ list_name) }}</p>
+    <a class="btn accent" href="{{ record_source[0] }}">{{ t(record_source[1]) }}</a>
+  </div>
+</section>
+{% else %}
 <form method="post" action="/settings/lists/save">
   <section class="panel">
+  <div class="panel-head"><h2>{{ t('lists.' ~ list_name) }}</h2></div>
   <input type="hidden" name="list_name" value="{{ list_name }}">
   {#
     This invisible button exists to be the first one in the form.
@@ -42,6 +87,7 @@
     delete a value instead of saving one.
   #}
   <button type="submit" class="default-submit" tabindex="-1" aria-hidden="true">{{ t('action.save') }}</button>
+  <div class="scrollx">
   <table class="ledger">
     <thead>
       <tr>
@@ -68,8 +114,8 @@
              which would shift these parallel rows and switch off the wrong
              value. #}
           <select name="active">
-            <option value="1" {% if row['is_active'] %}selected{% endif %}>{{ t('lists.yes') }}</option>
-            <option value="0" {% if not row['is_active'] %}selected{% endif %}>{{ t('lists.no') }}</option>
+            <option value="1" {% if row['is_active'] %}selected{% endif %}>{{ fixed_label('option_visibility', '1') }}</option>
+            <option value="0" {% if not row['is_active'] %}selected{% endif %}>{{ fixed_label('option_visibility', '0') }}</option>
           </select>
         </td>
         <td class="tight">
@@ -85,6 +131,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 
   <div class="panel-body">
     <div class="formactions">
@@ -120,4 +167,6 @@
   </div>
   </section>
 </form>
+{% endif %}
+</div>
 {% endblock %}

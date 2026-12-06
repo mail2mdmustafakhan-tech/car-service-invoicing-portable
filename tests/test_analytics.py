@@ -195,14 +195,15 @@ def test_active_means_seen_recently_not_a_ticked_box(shop, read_web_db):
     assert after["active"] == 1
 
 
-def test_the_panel_arrives_closed(shop):
-    """It is extra depth, not the first thing anyone needs."""
+def test_dashboard_report_sections_start_collapsed(shop):
+    import re
+
     page = shop.get("/").text
-    # Asserted on the `open` attribute alone rather than on the whole tag:
-    # the tag has since gained an id, and the first version of this test
-    # broke on that while the behaviour it describes was untouched.
-    assert 'class="analytics"' in page
-    assert "analytics\" id=\"analytics\" open" not in page
+    register = re.search(r'<details\b[^>]*id="analytics"[^>]*>', page)
+    performance = re.search(r'<details\b[^>]*id="dashboard-reports"[^>]*>', page)
+    assert register and not re.search(r"\sopen\b", register[0])
+    assert performance and not re.search(r"\sopen\b", performance[0])
+    assert page.count('class="dashboard-section-summary"') == 2
 
 
 # --- cars by model ---------------------------------------------------------

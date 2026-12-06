@@ -1,0 +1,49 @@
+{% macro column_chart(points, heading, currency, selected=none, series=none) -%}
+<section class="panel report-chart{{ ' report-chart-wide' if series or points|length > 6 else '' }}"
+         {% if series %}data-report-series="{{ series }}"{% endif %}>
+  <div class="panel-head">
+    <h3>{{ heading }}</h3>
+    <small class="hint">{{ currency }}</small>
+  </div>
+  {% if points %}
+    {% set ticks = column_axis(points | map(attribute=1) | list) %}
+    <div class="report-column-frame" {% if not series %}role="group" aria-label="{{ heading }}"{% endif %}>
+      <ol class="report-column-axis" aria-hidden="true">
+      {% for tick in ticks %}
+        <li style="--tick-position:{{ loop.index0 * 25 }}%"><bdi>{{ '{:,}'.format(tick // 100) if tick % 100 == 0 else '{:,.2f}'.format(from_minor(tick)) }}</bdi></li>
+      {% endfor %}
+      </ol>
+      <div class="report-column-scroll">
+        <div class="report-column-plot" style="--column-count:{{ points|length }}">
+          <div class="report-column-guides" aria-hidden="true">
+            {% for tick in ticks %}<span></span>{% endfor %}
+          </div>
+          <ul class="report-column-bars">
+          {% for label, amount in points %}
+            {% set value = '{:,.2f}'.format(from_minor(amount)) %}
+            <li style="--bar-height:{{ (100 * amount / ticks[0]) | round(4) }}%">
+              {% if series %}
+              <button class="report-column-mark" type="button" data-report-period="{{ label }}"
+                      aria-pressed="{{ 'true' if label == selected else 'false' }}"
+                      aria-label="{{ label }} · {{ value }} {{ currency }}">
+                <span class="report-column-fill" aria-hidden="true"></span>
+                <span class="report-column-value" aria-hidden="true"><bdi>{{ value }}</bdi></span>
+              </button>
+              {% else %}
+              <div class="report-column-mark" title="{{ label }} · {{ value }} {{ currency }}">
+                <span class="report-column-fill" aria-hidden="true"></span>
+                <span class="report-column-value"><bdi>{{ value }}</bdi></span>
+              </div>
+              {% endif %}
+              <bdi class="report-column-label" title="{{ label }}">{{ label }}</bdi>
+            </li>
+          {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <p class="panel-body hint">{{ t('report.empty') }}</p>
+  {% endif %}
+</section>
+{%- endmacro %}

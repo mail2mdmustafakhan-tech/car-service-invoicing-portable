@@ -113,20 +113,32 @@ window.CSMoney = (function () {
             var customerId = customerSelect.value;
             var keep = keepSelection ? vehicleSelect.value : "";
 
-            if (!customerId) { fill([], ""); return; }
-
             var mine = ++inFlight;
+            if (!keepSelection || !customerId) { fill([], ""); }
+            vehicleSelect.disabled = Boolean(customerId) && !keepSelection;
+            if (!customerId) {
+                vehicleSelect.removeAttribute("aria-busy");
+                return;
+            }
+            vehicleSelect.setAttribute("aria-busy", "true");
+
             fetch("/api/customers/" + encodeURIComponent(customerId) + "/vehicles",
                   { headers: { "Accept": "application/json" } })
-                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (response) {
+                    if (!response.ok) { throw new Error("Vehicle lookup failed"); }
+                    return response.json();
+                })
                 .then(function (cars) {
-                    if (mine !== inFlight) { return; }   // a newer change won
-                    fill(cars, keep);
+                    if (mine === inFlight) { fill(cars, keep); }
                 })
                 .catch(function () {
-                    /* Leave whatever is there. Emptying the list would look
-                       like "this customer has no cars", which is a lie told
-                       by a dropped connection. */
+                    // The placeholder is safe if the current customer's lookup fails.
+                })
+                .finally(function () {
+                    if (mine === inFlight) {
+                        vehicleSelect.disabled = false;
+                        vehicleSelect.removeAttribute("aria-busy");
+                    }
                 });
         }
 

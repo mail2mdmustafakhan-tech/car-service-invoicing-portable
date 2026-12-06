@@ -88,6 +88,10 @@ SETTINGS_FIELDS = (
     "protect_records",
     # Added in migration 019.
     "allow_custom_invoice_no",
+    "whatsapp_reminder_days", "whatsapp_reminder_en", "whatsapp_offer_en",
+    "whatsapp_greeting_en", "whatsapp_reminder_ar", "whatsapp_offer_ar",
+    "whatsapp_greeting_ar", "whatsapp_appointment_en", "whatsapp_appointment_ar",
+    "whatsapp_follow_up_en", "whatsapp_follow_up_ar",
 )
 
 
@@ -698,6 +702,32 @@ def clean_search(term: str) -> str:
     return " ".join(str(term or "").split())
 
 
+def _document_search(
+    search: str, number: str, customer_id: str, plate: str, *other_columns: str,
+) -> tuple[str, list[Any]]:
+    """Match a record number, a bilingual customer name or phone, or a car."""
+    like = _like(search)
+    columns = (number, plate, *other_columns)
+    clauses = [rf"{column} LIKE ? ESCAPE '\'" for column in columns]
+    params = [like] * len(columns)
+    compact = search.replace(" ", "")
+    if compact != search or any(char.isdigit() for char in compact):
+        clauses.append(rf"{_digits_sql(plate)} LIKE ? ESCAPE '\'")
+        params.append(_like(compact))
+
+    customer_clauses = [rf"c.{field} LIKE ? ESCAPE '\'" for field in ("name", "name_ar", "phone")]
+    params.extend([like] * len(customer_clauses))
+    digits = _digits(search)
+    if len(digits) >= PHONE_DIGITS:
+        customer_clauses.append(f"{_digits_sql('c.phone')} LIKE ?")
+        params.append(f"%{digits}%")
+    clauses.append(
+        f"{customer_id} IN (SELECT c.id FROM customers c WHERE "
+        + " OR ".join(customer_clauses) + ")"
+    )
+    return "(" + " OR ".join(clauses) + ")", params
+
+
 def _customers_query(
     *,
     search: str = "",
@@ -814,6 +844,49 @@ def page_customers(
         search=search, include_inactive=include_inactive, category=category, alert=alert
     )
     return _paginate(conn, sql, params, order, page=page, per_page=per_page)
+
+
+def workshop_visits_query(customers: str, as_of_sql: str = "date('now', 'localtime')") -> str:
+    """Latest recorded visit from a bill, workshop intake, or checked inspection."""
+    return f"""
+        SELECT c.id, c.name, c.name_ar, c.phone,
+               NULLIF(MAX(
+                   COALESCE((SELECT MAX(i.issue_date) FROM invoices i
+                              WHERE i.customer_id = c.id AND i.status = 'issued'
+                                AND i.issue_date <= {as_of_sql}), ''),
+                   COALESCE((SELECT MAX(r.date_in) FROM repair_orders r
+                              WHERE r.customer_id = c.id AND r.status <> 'cancelled'
+                                AND r.date_in <= {as_of_sql}), ''),
+                   COALESCE((SELECT MAX(s.inspected_on) FROM inspections s
+                              WHERE s.customer_id = c.id AND s.status IN ('checked', 'quoted')
+                                AND s.inspected_on <= {as_of_sql}), '')
+               ), '') AS last_visit
+          FROM ({customers}) c
+    """
+
+
+def get_whatsapp_contact(conn: sqlite3.Connection, customer_id: int) -> Row | None:
+    """Look up the chosen active customer independently of the browse filters."""
+    customers = "SELECT id, name, name_ar, phone FROM customers WHERE id = ? AND is_active = 1"
+    return _one(conn, workshop_visits_query(customers), (customer_id,))
+
+
+def page_whatsapp_customers(
+    conn: sqlite3.Connection,
+    *,
+    search: str,
+    visit_cutoff: str | None,
+    page: int,
+) -> Page:
+    """Active customers with contact numbers and the most recent recorded visit."""
+    customers, params = _customers_query(search=search)
+    visits = workshop_visits_query(customers)
+    sql = f"SELECT * FROM ({visits}) AS visits WHERE TRIM(phone) <> ''"
+    if visit_cutoff:
+        sql += " AND last_visit <= ?"
+        params.append(visit_cutoff)
+    return _paginate(conn, sql, params, "last_visit IS NULL, last_visit, name COLLATE NOCASE, id",
+                     page=page)
 
 
 #: How many customers a form's dropdown carries before anybody searches.
@@ -945,10 +1018,11 @@ def _vehicles_query(
         params.append(customer_id)
     if not include_inactive:
         where.append("v.is_active = 1")
+    search = clean_search(search)
     if search:
-        where.append("(v.plate_no LIKE ? OR v.make LIKE ? OR v.model LIKE ? OR v.vin LIKE ?)")
-        like = f"%{search}%"
-        params += [like, like, like, like]
+        fields = ("v.plate_no", "v.make", "v.model", "v.vin", _digits_sql("v.plate_no"))
+        where.append("(" + " OR ".join(rf"{field} LIKE ? ESCAPE '\'" for field in fields) + ")")
+        params.extend([_like(search)] * 4 + [_like(search.replace(" ", ""))])
     if make:
         where.append("TRIM(v.make) = ? COLLATE NOCASE")
         params.append(make.strip())
@@ -1027,6 +1101,44 @@ def get_vehicle(conn: sqlite3.Connection, vehicle_id: int) -> Row:
     )
 
 
+MAX_VEHICLE_PHOTO_BYTES = 8 * 1024 * 1024
+
+
+def vehicle_photo_versions(conn: sqlite3.Connection, vehicle_ids: Sequence[int]) -> dict[int, str]:
+    if not vehicle_ids:
+        return {}
+    marks = ", ".join("?" for _ in vehicle_ids)
+    return {row["vehicle_id"]: row["version"] for row in conn.execute(
+        f"SELECT vehicle_id, version FROM vehicle_photos WHERE vehicle_id IN ({marks})", vehicle_ids
+    )}
+
+
+def get_vehicle_photo(conn: sqlite3.Connection, vehicle_id: int) -> Row | None:
+    return _one(conn, "SELECT mime, data FROM vehicle_photos WHERE vehicle_id = ?", (vehicle_id,))
+
+
+def save_vehicle_photo(conn: sqlite3.Connection, vehicle_id: int, data: bytes) -> None:
+    from uuid import uuid4
+
+    mime = sniff_image(data)
+    if mime not in {"image/jpeg", "image/png", "image/webp"} or len(data) > MAX_VEHICLE_PHOTO_BYTES:
+        raise ValueError("Upload a JPEG, PNG or WebP image up to 8 MB.")
+    get_vehicle(conn, vehicle_id)
+    with transaction(conn):
+        conn.execute(
+            """INSERT INTO vehicle_photos (vehicle_id, mime, data, version) VALUES (?, ?, ?, ?)
+               ON CONFLICT (vehicle_id) DO UPDATE SET
+                 mime = excluded.mime, data = excluded.data, version = excluded.version""",
+            (vehicle_id, mime, data, uuid4().hex),
+        )
+
+
+def delete_vehicle_photo(conn: sqlite3.Connection, vehicle_id: int) -> None:
+    get_vehicle(conn, vehicle_id)
+    with transaction(conn):
+        conn.execute("DELETE FROM vehicle_photos WHERE vehicle_id = ?", (vehicle_id,))
+
+
 def create_vehicle(conn: sqlite3.Connection, data: Mapping[str, Any]) -> int:
     values = _pick(data, VEHICLE_FIELDS)
     cols = ", ".join(values)
@@ -1098,10 +1210,10 @@ def _catalog_query(
         params.append(kind)
     if not include_inactive:
         where.append("is_active = 1")
+    search = clean_search(search)
     if search:
-        where.append("(name_en LIKE ? OR name_ar LIKE ? OR code LIKE ?)")
-        like = f"%{search}%"
-        params += [like, like, like]
+        where.append(r"(name_en LIKE ? ESCAPE '\' OR name_ar LIKE ? ESCAPE '\' OR code LIKE ? ESCAPE '\')")
+        params += [_like(search)] * 3
 
     sql = f"""
         SELECT * FROM catalog_items
@@ -1336,12 +1448,11 @@ def _invoices_query(
     date_to: str = "",
 ) -> tuple[str, list[Any]]:
     where, params = ["1 = 1"], []
+    search = clean_search(search)
     if search:
-        where.append(
-            "(vi.invoice_no LIKE ? OR vi.customer_name LIKE ? OR vi.vehicle_plate LIKE ?)"
-        )
-        like = f"%{search}%"
-        params += [like, like, like]
+        clause, arguments = _document_search(search, "vi.invoice_no", "i.customer_id", "vi.vehicle_plate")
+        where.append(clause)
+        params.extend(arguments)
     if status:
         where.append("vi.status = ?")
         params.append(status)
@@ -1674,12 +1785,11 @@ def _repair_orders_query(
     vehicle_id: int | None = None,
 ) -> tuple[str, list[Any]]:
     where, params = ["1 = 1"], []
+    search = clean_search(search)
     if search:
-        where.append(
-            "(ro.contract_no LIKE ? OR ro.customer_name LIKE ? OR ro.vehicle_plate LIKE ?)"
-        )
-        like = f"%{search}%"
-        params += [like, like, like]
+        clause, arguments = _document_search(search, "ro.contract_no", "o.customer_id", "ro.vehicle_plate")
+        where.append(clause)
+        params.extend(arguments)
     if status:
         where.append("ro.status = ?")
         params.append(status)
@@ -2048,12 +2158,11 @@ def _estimates_query(
     customer_id: int | None = None,
 ) -> tuple[str, list[Any]]:
     where, params = ["1 = 1"], []
+    search = clean_search(search)
     if search:
-        where.append(
-            "(ve.estimate_no LIKE ? OR ve.customer_name LIKE ? OR ve.vehicle_plate LIKE ?)"
-        )
-        like = f"%{search}%"
-        params += [like, like, like]
+        clause, arguments = _document_search(search, "ve.estimate_no", "e.customer_id", "ve.vehicle_plate")
+        where.append(clause)
+        params.extend(arguments)
     if status:
         where.append("ve.status = ?")
         params.append(status)
@@ -2970,12 +3079,11 @@ def list_known_issues(
         params.append(make)
     if not include_inactive:
         where.append("is_active = 1")
+    search = clean_search(search)
     if search:
-        where.append(
-            "(title_en LIKE ? OR title_ar LIKE ? OR model LIKE ? OR engine LIKE ?"
-            " OR symptoms_en LIKE ?)"
-        )
-        params += [f"%{search}%"] * 5
+        fields = ("title_en", "title_ar", "model", "engine", "symptoms_en", "symptoms_ar")
+        where.append("(" + " OR ".join(rf"{field} LIKE ? ESCAPE '\'" for field in fields) + ")")
+        params += [_like(search)] * len(fields)
     return _all(
         conn,
         f"""
@@ -3493,28 +3601,28 @@ def _inspections_query(*, search: str = "", status: str = "") -> tuple[str, list
     """
     where, params = ["1 = 1"], []
 
-    search = (search or "").strip()
+    search = clean_search(search)
     if search:
-        like = f"%{search}%"
-        where.append(
-            "(inspection_no LIKE ? OR customer LIKE ? OR plate_no LIKE ?"
-            " OR make LIKE ? OR model LIKE ?)"
+        clause, arguments = _document_search(
+            search, "vi.inspection_no", "i.customer_id", "vi.plate_no", "vi.make", "vi.model",
         )
-        params.extend([like] * 5)
+        where.append(clause)
+        params.extend(arguments)
 
     status = (status or "").strip()
     if status in ("draft", "checked", "quoted"):
-        where.append("status = ?")
+        where.append("vi.status = ?")
         params.append(status)
 
     sql = f"""
-        SELECT * FROM v_inspections
+        SELECT vi.* FROM v_inspections vi
+        JOIN inspections i ON i.id = vi.id
          WHERE {' AND '.join(where)}
-    """  # noqa: S608 -- `where` holds only the fixed strings above
+    """  # noqa: S608 -- `where` holds only SQL fragments above
     return sql, params
 
 
-_INSPECTION_ORDER = "inspected_on DESC, id DESC"
+_INSPECTION_ORDER = "vi.inspected_on DESC, vi.id DESC"
 
 
 def list_inspections(
@@ -3642,6 +3750,7 @@ OPTION_LISTS: dict[str, str] = {
     "payment_methods": "Payment methods",
     "customer_types": "Customer types",
     "marques": "Marques serviced",
+    "issue_makes": "Known issue make suggestions",
 }
 
 
@@ -3686,9 +3795,32 @@ def all_options(
     labels: dict[tuple[str, str], Row] = {}
     for row in _all(conn, "SELECT * FROM list_options ORDER BY sort_order, id"):
         labels[(row["list_name"], row["value"])] = row
-        if row["is_active"]:
-            offered.setdefault(row["list_name"], []).append(row)
+        if row["is_active"] and row["list_name"] in offered:
+            offered[row["list_name"]].append(row)
     return offered, labels
+
+
+def save_fixed_option_labels(
+    conn: sqlite3.Connection, list_name: str, labels: Mapping[str, tuple[str, str]]
+) -> None:
+    """Save display wording for fixed values without changing their behaviour."""
+    with transaction(conn):
+        conn.executemany(
+            """
+            INSERT INTO list_options (list_name, value, label_en, label_ar, is_builtin)
+            VALUES (?, ?, ?, ?, 1)
+            ON CONFLICT (list_name, value) DO UPDATE SET
+                label_en = excluded.label_en,
+                label_ar = excluded.label_ar,
+                updated_at = datetime('now')
+            """,
+            [(list_name, value, english, arabic) for value, (english, arabic) in labels.items()
+             if english or arabic],
+        )
+        conn.executemany(
+            "DELETE FROM list_options WHERE list_name = ? AND value = ?",
+            [(list_name, value) for value, (english, arabic) in labels.items() if not english and not arabic],
+        )
 
 
 def get_option(conn: sqlite3.Connection, option_id: int) -> Row:
@@ -3769,6 +3901,8 @@ def update_option(
     anything; the value is what the documents are written in.
     """
     option = get_option(conn, option_id)
+    if option["list_name"] not in OPTION_LISTS:
+        raise ValueError("This list only supports editing display labels.")
     conn.execute(
         """
         UPDATE list_options
@@ -4192,6 +4326,19 @@ def _looks_like_a_model(value: str) -> bool:
     return any(ch.isdigit() for ch in compact)
 
 
+def vehicle_field_correction(model: str, colour: str) -> tuple[str, str, str] | None:
+    """Return the tidy action and corrected fields when the mix-up is clear."""
+    model_is_colour = bool(model) and _is_colour(model)
+    colour_is_model = bool(colour) and _looks_like_a_model(colour)
+    if model_is_colour and colour_is_model:
+        return "swap", colour, model
+    if model_is_colour and not colour:
+        return "to_colour", "", model
+    if colour_is_model and not model:
+        return "to_model", colour, ""
+    return None
+
+
 def colour_model_mixups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """Cars whose colour and model boxes hold each other's answers."""
     found: list[dict[str, Any]] = []
@@ -4208,21 +4355,10 @@ def colour_model_mixups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         model = (row["model"] or "").strip()
         colour = (row["colour"] or "").strip()
 
-        model_is_colour = bool(model) and _is_colour(model)
-        colour_is_model = bool(colour) and _looks_like_a_model(colour)
-
-        if model_is_colour and colour_is_model:
-            action = "swap"
-        elif model_is_colour and not colour:
-            action = "to_colour"
-        elif colour_is_model and not model:
-            action = "to_model"
-        else:
-            # Includes the case where both boxes hold a colour, or both a
-            # model: there is no way to tell which is the right one, so it
-            # stays as written.
+        correction = vehicle_field_correction(model, colour)
+        if correction is None:
             continue
-
+        action, new_model, new_colour = correction
         found.append({
             "id": row["id"],
             "plate_no": row["plate_no"] or row["vin"] or "",
@@ -4230,11 +4366,8 @@ def colour_model_mixups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
             "model": model,
             "colour": colour,
             "action": action,
-            # A moved value leaves its old box empty. Written as `colour`
-            # here at first, which left the model code sitting in both
-            # columns and fixed nothing.
-            "new_model": colour if action in ("swap", "to_model") else "",
-            "new_colour": model if action in ("swap", "to_colour") else "",
+            "new_model": new_model,
+            "new_colour": new_colour,
         })
     return found
 

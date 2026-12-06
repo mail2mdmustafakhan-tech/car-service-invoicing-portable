@@ -86,8 +86,8 @@
                 <input type="hidden" name="item_area_ar" value="{{ it['area_ar'] }}"></td>
             <td>
               <select name="item_condition" class="cond">
-                {% for c in ['ok', 'attention', 'urgent', 'na'] %}
-                <option value="{{ c }}" {% if it['condition'] == c %}selected{% endif %}>{{ t('ins.cond_' ~ c) }}</option>
+                {% for c in fixed_options.inspection_conditions %}
+                <option value="{{ c }}" {% if it['condition'] == c %}selected{% endif %}>{{ fixed_label('inspection_conditions', c) }}</option>
                 {% endfor %}
               </select>
             </td>
@@ -113,8 +113,8 @@
                and mark the wrong finding for quoting. #}
             <td>
               <select name="item_quote">
-                <option value="0" {% if not it['quote_it'] %}selected{% endif %}>{{ t('ins.quote_no') }}</option>
-                <option value="1" {% if it['quote_it'] %}selected{% endif %}>{{ t('ins.quote_yes') }}</option>
+                <option value="0" {% if not it['quote_it'] %}selected{% endif %}>{{ fixed_label('inspection_quotes', '0') }}</option>
+                <option value="1" {% if it['quote_it'] %}selected{% endif %}>{{ fixed_label('inspection_quotes', '1') }}</option>
               </select>
             </td>
             <td><button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button></td>
@@ -131,8 +131,8 @@
                 <input type="hidden" name="item_area_ar" value="{{ area_ar }}"></td>
             <td>
               <select name="item_condition" class="cond">
-                {% for c in ['ok', 'attention', 'urgent', 'na'] %}
-                <option value="{{ c }}">{{ t('ins.cond_' ~ c) }}</option>
+                {% for c in fixed_options.inspection_conditions %}
+                <option value="{{ c }}">{{ fixed_label('inspection_conditions', c) }}</option>
                 {% endfor %}
               </select>
             </td>
@@ -149,8 +149,8 @@
                 <input type="hidden" name="item_catalog_id" value=""></td>
             <td>
               <select name="item_quote">
-                <option value="0" selected>{{ t('ins.quote_no') }}</option>
-                <option value="1">{{ t('ins.quote_yes') }}</option>
+                <option value="0" selected>{{ fixed_label('inspection_quotes', '0') }}</option>
+                <option value="1">{{ fixed_label('inspection_quotes', '1') }}</option>
               </select>
             </td>
             <td><button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button></td>
@@ -166,8 +166,8 @@
               <input type="hidden" name="item_area_ar" value=""></td>
           <td>
             <select name="item_condition" class="cond">
-              {% for c in ['ok', 'attention', 'urgent', 'na'] %}
-              <option value="{{ c }}">{{ t('ins.cond_' ~ c) }}</option>
+              {% for c in fixed_options.inspection_conditions %}
+              <option value="{{ c }}">{{ fixed_label('inspection_conditions', c) }}</option>
               {% endfor %}
             </select>
           </td>
@@ -184,8 +184,8 @@
               <input type="hidden" name="item_catalog_id" value=""></td>
           <td>
             <select name="item_quote">
-              <option value="0" selected>{{ t('ins.quote_no') }}</option>
-              <option value="1">{{ t('ins.quote_yes') }}</option>
+              <option value="0" selected>{{ fixed_label('inspection_quotes', '0') }}</option>
+              <option value="1">{{ fixed_label('inspection_quotes', '1') }}</option>
             </select>
           </td>
           <td><button type="button" class="btn small danger line-remove" aria-label="{{ t('inv.remove_line') }}">×</button></td>
@@ -212,8 +212,8 @@
       <div class="field">
         <label for="f_status">{{ t('inv.status') }}</label>
         <select id="f_status" name="status" style="max-width:260px">
-          <option value="draft" {% if not editing or inspection['status'] == 'draft' %}selected{% endif %}>{{ t('status.draft') }}</option>
-          <option value="checked" {% if editing and inspection['status'] == 'checked' %}selected{% endif %}>{{ t('status.checked') }}</option>
+          <option value="draft" {% if not editing or inspection['status'] == 'draft' %}selected{% endif %}>{{ fixed_label('inspection_statuses', 'draft') }}</option>
+          <option value="checked" {% if editing and inspection['status'] == 'checked' %}selected{% endif %}>{{ fixed_label('inspection_statuses', 'checked') }}</option>
         </select>
       </div>
     </div>

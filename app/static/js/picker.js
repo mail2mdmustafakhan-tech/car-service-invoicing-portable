@@ -1,23 +1,3 @@
-/* The customer picker's search box.
- *
- * The page arrives with a short list of customers in the <select>. Typing in
- * the box above it replaces that list with what the server matches, so the
- * four thousand customers nobody could scroll through are reachable in three
- * keystrokes instead of being shipped to the browser on every page load.
- *
- * Three rules this follows, each of which is a bug if broken:
- *
- *   1. The chosen customer is never dropped from the list. Replacing the
- *      options while one is selected would clear the field, and on an edit
- *      form that means saving an invoice onto nobody.
- *   2. A reply that arrives after a newer one is thrown away. Typing "mu" then
- *      "muh" fires two requests, and the slower one must not win.
- *   3. Emptying the box puts the original list back, rather than leaving the
- *      last search's results looking like the whole list.
- *
- * The alert data travels on each <option>, so customer-alert.js keeps working
- * on searched results exactly as it does on the ones rendered by the server.
- */
 (function () {
     "use strict";
 
@@ -40,84 +20,126 @@
     }
 
     function setUp(search) {
-        var select = document.getElementById(
-            search.getAttribute("data-picker-search")
-        );
-        if (!select) { return; }
+        var select = document.getElementById(search.dataset.pickerSearch);
+        var matches = document.getElementById(search.dataset.pickerSearch + "-matches");
+        var status = document.getElementById(search.dataset.pickerSearch + "-status");
+        if (!select || !matches || !status) { return; }
 
-        /* The list the server sent, kept so an emptied box can restore it. */
+        // A shallow copy keeps the initial options, including their data attributes.
         var original = Array.prototype.slice.call(select.options);
         var blank = original[0];
-        var timer = null;
-        var inFlight = 0;
-
-        function show(items) {
-            /* Hold on to the selection, including its alert attributes: if
-               the chosen customer is not among the matches we put the very
-               same option back rather than rebuilding it from a label. */
-            var chosen = select.selectedOptions[0];
-            var keep = chosen && chosen.value ? chosen : null;
-
-            select.textContent = "";
-            if (blank) { select.appendChild(blank); }
-
-            var seen = {};
-            if (keep) {
-                select.appendChild(keep);
-                seen[keep.value] = true;
-            }
-            items.forEach(function (item) {
-                if (seen[String(item.id)]) { return; }
-                select.appendChild(optionFor(item));
-            });
-            select.value = keep ? keep.value : "";
-        }
+        var timer;
+        var requestId = 0;
 
         function restore() {
-            var chosen = select.value;
+            var chosen = select.selectedOptions[0];
             select.textContent = "";
             original.forEach(function (option) { select.appendChild(option); });
-            select.value = chosen;
+            if (chosen && chosen.value && !original.some(function (option) {
+                return option.value === chosen.value;
+            })) {
+                select.insertBefore(chosen, blank.nextSibling);
+            }
+            select.value = chosen ? chosen.value : "";
+        }
+
+        function reset() {
+            ++requestId;
+            window.clearTimeout(timer);
+            search.value = "";
+            matches.replaceChildren();
+            matches.hidden = true;
+            status.textContent = "";
+            restore();
+        }
+
+        function show(items) {
+            var selected = select.selectedOptions[0];
+            var chosen = selected && selected.value ? selected : null;
+            select.replaceChildren(blank);
+            if (chosen) { select.appendChild(chosen); }
+
+            var results = document.createDocumentFragment();
+            items.forEach(function (item) {
+                var value = String(item.id);
+                if (!chosen || chosen.value !== value) { select.appendChild(optionFor(item)); }
+
+                var row = document.createElement("li");
+                var button = document.createElement("button");
+                button.type = "button";
+                button.dataset.pickerOption = value;
+                button.textContent = item.label;
+                row.appendChild(button);
+                results.appendChild(row);
+            });
+            select.value = chosen ? chosen.value : "";
+            matches.replaceChildren(results);
+            matches.hidden = !items.length;
+            status.textContent = items.length ? "" : status.dataset.empty;
         }
 
         function run() {
-            var q = search.value.trim();
-            if (!q) { restore(); return; }
+            var mine = ++requestId;
+            var query = search.value.trim();
+            if (!query) { reset(); return; }
 
-            var mine = ++inFlight;
-            fetch("/api/customers?q=" + encodeURIComponent(q),
+            fetch("/api/customers?q=" + encodeURIComponent(query),
                   { headers: { "Accept": "application/json" } })
-                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (response) {
+                    if (!response.ok) { throw new Error("Customer search failed"); }
+                    return response.json();
+                })
                 .then(function (items) {
-                    if (mine !== inFlight || items === null) { return; }
-                    show(items);
+                    if (mine === requestId) { show(items); }
                 })
                 .catch(function () {
-                    /* Offline, or the server said no: leave the list alone
-                       rather than emptying it. A picker with nothing in it
-                       reads as "no such customer", which is a lie. */
+                    if (mine === requestId) {
+                        restore();
+                        status.textContent = status.dataset.unavailable;
+                    }
                 });
         }
 
-        search.addEventListener("input", function () {
+        function schedule() {
+            ++requestId;
             window.clearTimeout(timer);
+            if (!search.value.trim()) { reset(); return; }
+            matches.replaceChildren();
+            matches.hidden = true;
+            status.textContent = status.dataset.loading;
             timer = window.setTimeout(run, DEBOUNCE_MS);
-        });
+        }
 
-        /* Enter in a search box would otherwise submit the form, and on a
-           form whose first field is the customer that means saving before
-           anybody has chosen one. */
+        search.addEventListener("input", function (event) {
+            if (!event.isComposing) { schedule(); }
+        });
+        search.addEventListener("compositionend", schedule);
         search.addEventListener("keydown", function (event) {
-            if (event.key === "Enter") {
+            if (event.isComposing || event.keyCode === 229) { return; }
+            var first = matches.querySelector("button");
+            if (event.key === "ArrowDown" && first) {
                 event.preventDefault();
-                window.clearTimeout(timer);
-                run();
+                first.focus();
+            } else if (event.key === "Enter") {
+                event.preventDefault();
+                if (first) { first.focus(); }
+                else {
+                    window.clearTimeout(timer);
+                    run();
+                }
             }
         });
+
+        matches.addEventListener("click", function (event) {
+            var button = event.target.closest("button[data-picker-option]");
+            if (!button) { return; }
+            select.value = button.dataset.pickerOption;
+            select.focus({preventScroll: true});
+            select.dispatchEvent(new Event("input", {bubbles: true}));
+            select.dispatchEvent(new Event("change", {bubbles: true}));
+        });
+        select.addEventListener("change", reset);
     }
 
-    Array.prototype.forEach.call(
-        document.querySelectorAll("[data-picker-search]"),
-        setUp
-    );
+    document.querySelectorAll("[data-picker-search]").forEach(setUp);
 })();

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pill, delete_form, retire_form with context %}
+{% from "_vehicle_preview.html" import car_preview with context %}
 {% block title %}{{ vehicle['plate_no'] }}{% endblock %}
 
 {% block content %}
@@ -23,7 +24,43 @@
 <section class="panel">
   <div class="panel-head"><h2>{{ t('veh.title') }}</h2></div>
   <div class="panel-body">
-    <dl class="facts">
+    <div class="vehicle-overview">
+      <figure class="vehicle-figure">
+        {{ car_preview(preview, vehicle.id, photo_version, large=true) }}
+        <figcaption class="hint">
+          {% if photo_version %}
+            {{ t('veh.actual_photo') }}
+          {% elif preview.reference %}
+            {{ t('veh.reference_photo') }} · {{ t('veh.photo_' ~ preview.reference.photographed_colour) }}
+            · <a href="{{ preview.reference.source_url }}" rel="noreferrer">{{ preview.reference.author }}</a>
+            (<a href="{{ preview.reference.license_url }}" rel="noreferrer">{{ preview.reference.license_name }}</a>)
+          {% else %}
+            {{ t('veh.generic_preview' if preview.illustration == 'generic' else 'veh.model_preview') }}
+          {% endif %}
+          {% if preview.paint %} · {{ t('veh.recorded_paint') }} {{ preview.recorded_colour }}{% endif %}
+        </figcaption>
+        <details class="vehicle-photo-actions"{% if not photo_version %} open{% endif %}>
+          <summary>{{ t('veh.replace_photo' if photo_version else 'veh.add_photo') }}</summary>
+          <form method="post" action="/vehicles/{{ vehicle.id }}/photo" enctype="multipart/form-data">
+            <label class="btn small" for="vehicle-camera-file">{{ t('veh.take_photo') }}</label>
+            <input class="vehicle-camera-file" id="vehicle-camera-file" type="file" name="photo"
+                   accept="image/jpeg,image/png,image/webp" capture="environment" required
+                   aria-label="{{ t('veh.take_photo') }}">
+            <button class="btn accent small" type="submit">{{ t('action.save') }}</button>
+          </form>
+          <form method="post" action="/vehicles/{{ vehicle.id }}/photo" enctype="multipart/form-data">
+            <label for="vehicle-photo-file">{{ t('veh.photo_help') }}</label>
+            <input id="vehicle-photo-file" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+            <button class="btn accent small" type="submit">{{ t('action.save') }}</button>
+          </form>
+          {% if photo_version %}
+          <form method="post" action="/vehicles/{{ vehicle.id }}/photo/remove">
+            <button type="submit" class="btn small">{{ t('veh.remove_photo') }}</button>
+          </form>
+          {% endif %}
+        </details>
+      </figure>
+      <dl class="facts">
       <dt>{{ t('veh.owner') }}</dt>
       <dd><a href="/customers/{{ vehicle['customer_id'] }}">{{ vehicle['customer_name'] }}</a></dd>
       {% if vehicle['make'] or vehicle['model'] %}
@@ -35,7 +72,8 @@
       {% if vehicle['vin'] %}<dt>{{ t('veh.vin') }}</dt><dd>{{ vehicle['vin'] }}</dd>{% endif %}
       {% if vehicle['odometer'] %}<dt>{{ t('veh.odometer') }}</dt><dd>{{ '{:,}'.format(vehicle['odometer']) }} km</dd>{% endif %}
       {% if vehicle['notes'] %}<dt>{{ t('veh.notes') }}</dt><dd>{{ vehicle['notes'] }}</dd>{% endif %}
-    </dl>
+      </dl>
+    </div>
     <div class="formactions">
       {{ retire_form('/vehicles/' ~ vehicle['id'] ~ '/delete') }}
     </div>

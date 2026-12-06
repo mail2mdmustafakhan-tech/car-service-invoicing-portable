@@ -64,11 +64,11 @@
       <div class="field">
         <label for="f_alert_level">{{ t('alert.title') }}</label>
         <select id="f_alert_level" name="alert_level">
-          <option value="">{{ t('alert.none') }}</option>
+          <option value="">{{ fixed_label('customer_alerts', '') }}</option>
           {% for level in ALERT_LEVELS %}
             <option value="{{ level }}"
               {% if editing and customer['alert_level'] == level %}selected{% endif %}>
-              {{ t('alert.' ~ level) }}
+              {{ fixed_label('customer_alerts', level) }}
             </option>
           {% endfor %}
         </select>

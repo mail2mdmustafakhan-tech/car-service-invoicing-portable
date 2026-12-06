@@ -65,6 +65,7 @@ def main() -> int:
             print("Connect to staff Wi-Fi or Ethernet and try again.", file=sys.stderr)
             return 1
 
+    os.environ["CARSERVICE_PORTABLE"] = "1"
     os.environ["CARSERVICE_DB"] = str(ROOT / "data" / "carservice.db")
     with ExitStack() as stack:
         listeners = []

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('ar.title') }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>{{ t('ar.title') }}</h1><p class="hint">{{ t('ar.hint') }}</p></div>
+  <div class="actions">
+    <a class="btn" href="/invoices">{{ t('nav.invoices') }}</a>
+    <a class="btn accent" href="/receivables/export.csv?{{ export_query }}">{{ t('ar.csv') }}</a>
+  </div>
+</div>
+<nav class="notice-summary" aria-label="{{ t('ar.bucket') }}">
+  <a class="notice-category" href="/receivables?currency={{ ar_currency|urlencode }}&amp;q={{ q|urlencode }}"{% if not bucket %} aria-current="page"{% endif %}>
+    <strong>{{ ar_money(total) }}</strong><span>{{ t('dash.outstanding') }}</span>
+  </a>
+  {% for key in buckets %}
+    <a class="notice-category" href="/receivables?currency={{ ar_currency|urlencode }}&amp;q={{ q|urlencode }}&amp;bucket={{ key }}"{% if key == bucket %} aria-current="page"{% endif %}>
+      <strong>{{ ar_money(amounts[key]) }}</strong><span>{{ t('ar.' ~ key) }}</span>
+    </a>
+  {% endfor %}
+</nav>
+<form class="toolbar" action="/receivables" method="get">
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}" maxlength="100"
+         aria-label="{{ t('action.search') }}" placeholder="{{ t('ar.search') }}">
+  <label for="ar-bucket">{{ t('ar.bucket') }}</label>
+  <select id="ar-bucket" name="bucket">
+    <option value="">{{ t('status.all') }}</option>
+    {% for key in buckets %}<option value="{{ key }}"{% if key == bucket %} selected{% endif %}>{{ fixed_label('aging_buckets', key) }}</option>{% endfor %}
+  </select>
+  <label for="ar-currency">{{ t('set.currency') }}</label>
+  <select id="ar-currency" name="currency">
+    {% for code in currencies %}<option{% if code == ar_currency %} selected{% endif %}>{{ code }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">{{ t('action.apply') }}</button>
+</form>
+<div class="panel">
+  {% if page.rows %}
+  <div class="scrollx">
+    <table class="ledger">
+      <thead><tr>
+        <th scope="col">{{ t('inv.number') }}</th><th scope="col">{{ t('inv.customer') }}</th>
+        <th scope="col">{{ t('inv.due_date') }}</th><th scope="col">{{ t('ar.bucket') }}</th>
+        <th scope="col" class="num">{{ t('inv.total') }}</th><th scope="col" class="num">{{ t('ar.paid') }}</th>
+        <th scope="col" class="num">{{ t('dash.outstanding') }}</th>
+      </tr></thead>
+      <tbody>{% for row in page.rows %}<tr>
+        <td class="tight"><a href="/invoices/{{ row.id }}">{{ row.invoice_no }}</a></td>
+        <td><a href="/customers/{{ row.customer_id }}">{{ loc(row, 'name') }}</a></td>
+        <td><bdi>{{ row.due_date or '—' }}</bdi></td>
+        <td>{{ t('ar.' ~ row.bucket) }}</td>
+        <td class="num">{{ ar_money(row.total_minor) }}</td>
+        <td class="num">{{ ar_money(row.paid_minor) }}</td>
+        <td class="num"><strong>{{ ar_money(row.balance) }}</strong></td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(page, request) }}
+  {% else %}<div class="empty"><p>{{ t('ar.empty') }}</p></div>{% endif %}
+</div>
+{% endblock %}

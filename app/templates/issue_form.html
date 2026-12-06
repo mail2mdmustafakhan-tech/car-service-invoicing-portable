@@ -23,8 +23,8 @@
                       else 'مثل 3 Series (F30) أو X5، أو اتركه فارغاً للكل') }}
       </div>
       <datalist id="issue-makes">
-        {% for m in ['BMW', 'Mercedes-Benz', 'Audi', 'Volkswagen', 'Rolls-Royce', 'All'] %}
-          <option value="{{ m }}"></option>
+        {% for o in options.issue_makes %}
+          <option value="{{ o['value'] }}" label="{{ loc(o, 'label_en') }}"></option>
         {% endfor %}
       </datalist>
 
@@ -74,10 +74,10 @@
       <div class="field" style="max-width:260px">
         <label for="f_severity">{{ t('iss.severity') }}</label>
         <select id="f_severity" name="severity">
-          {% for level in ['low', 'medium', 'high'] %}
+          {% for level in fixed_options.issue_severities %}
             <option value="{{ level }}"
               {% if (editing and issue['severity'] == level) or (not editing and level == 'medium') %}selected{% endif %}>
-              {{ t('iss.sev_' ~ level) }}
+              {{ fixed_label('issue_severities', level) }}
             </option>
           {% endfor %}
         </select>

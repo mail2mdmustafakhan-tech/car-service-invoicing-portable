@@ -47,7 +47,11 @@
 </div>
 {% endif %}
 
-<div class="sheet">
+<div class="sheet invoice-sheet">
+  {% if watermark_ok and logo_uri %}
+    <img class="invoice-watermark invoice-watermark-left{% if website_logo %} website-workshop-logo{% endif %}" src="{{ logo_uri }}" alt="" aria-hidden="true">
+    <img class="invoice-watermark invoice-watermark-right{% if website_logo %} website-workshop-logo{% endif %}" src="{{ logo_uri }}" alt="" aria-hidden="true">
+  {% endif %}
 
   {# ---- Masthead ------------------------------------------------------- #}
   <div class="doc-head">
@@ -71,7 +75,7 @@
     </div>
 
     {% if logo_uri %}
-      <div class="doc-logo"><img src="{{ logo_uri }}" alt=""></div>
+      <div class="doc-logo"><img src="{{ logo_uri }}" alt=""{% if website_logo %} class="website-workshop-logo"{% endif %}></div>
     {% endif %}
 
     <div class="doc-title">

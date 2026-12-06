@@ -18,6 +18,7 @@ The rest of the application does not need to change.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
 
 #: Arabic-Indic and Eastern Arabic-Indic digits mapped onto ASCII, so a number
@@ -58,7 +59,7 @@ def normalise_phone(raw: str | None, country_code: str = "966") -> str:
         return ""
 
     text = str(raw).translate(_ARABIC_DIGITS).strip()
-    digits = "".join(ch for ch in text if ch.isdigit())
+    digits = "".join(ch for ch in text if "0" <= ch <= "9")
     if not digits:
         return ""
 
@@ -66,7 +67,9 @@ def normalise_phone(raw: str | None, country_code: str = "966") -> str:
 
     # 00 is how much of the world writes the leading +.
     if digits.startswith("00"):
-        digits = digits[2:]
+        return digits[2:]
+    if text.startswith("+"):
+        return digits
 
     if digits.startswith(code):
         return digits
@@ -93,6 +96,20 @@ def whatsapp_link(phone: str, message: str = "", country_code: str = "966") -> s
         return ""
     base = f"https://wa.me/{number}"
     return f"{base}?text={quote(message)}" if message else base
+
+
+def customer_whatsapp_number(phone: str, country_code: str) -> str:
+    """Reject incomplete contacts and extensions before opening a customer chat."""
+    text = phone.translate(_ARABIC_DIGITS).strip()
+    if not re.fullmatch(r"\+?[0-9\s().-]+", text):
+        return ""
+    digits = re.sub(r"[^0-9]", "", text)
+    if len(digits) < 7:
+        return ""
+    number = normalise_phone(text, country_code)
+    if number.startswith("966") and len(number) != 12:
+        return ""
+    return number if re.fullmatch(r"[1-9][0-9]{7,14}", number) else ""
 
 
 def sms_link(phone: str, message: str = "", country_code: str = "966") -> str:

@@ -215,6 +215,7 @@
   <div class="panel-head"><h2>{{ t('iss.attached') }}</h2></div>
   <div class="panel-body">
     {% if order_issues %}
+      <div class="scrollx" tabindex="0" role="region" aria-label="{{ t('iss.attached') }}">
       <table class="ledger">
         <thead>
           <tr>
@@ -244,6 +245,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
       <p class="hint">{{ t('iss.none_attached') }}</p>
     {% endif %}
@@ -262,8 +264,8 @@
       <div class="field">
         <label for="f_outcome">{{ t('iss.outcome') }}</label>
         <select id="f_outcome" name="outcome">
-          {% for o in ['suspected', 'confirmed', 'ruled_out', 'repaired'] %}
-            <option value="{{ o }}">{{ t('iss.out_' ~ o) }}</option>
+          {% for o in fixed_options.issue_outcomes %}
+            <option value="{{ o }}">{{ fixed_label('issue_outcomes', o) }}</option>
           {% endfor %}
         </select>
       </div>

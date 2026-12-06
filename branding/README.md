@@ -10,6 +10,10 @@ of the workshop's printed contract.
 | `arc-logo-1024.png` | Same again, larger, for anywhere that needs more detail. |
 | `arc-logo-512-white.png` | Flattened onto white, for anywhere a transparent background is awkward. |
 
+The portable release also includes the full [workshop website logo](https://advgaragegroup.com/wp-content/uploads/2026/07/info@bsit.sa_-e1785241552494-300x159.png)
+as `app/static/img/advanced-repair-centre.png`. It is installed on the first
+portable launch. The files above are the earlier round emblem.
+
 ## Uploading it
 
 Settings → Logo → choose `arc-logo-512.png` → Upload logo.

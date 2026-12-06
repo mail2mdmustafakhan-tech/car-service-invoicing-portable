@@ -85,8 +85,8 @@
         <div class="field">
           <label for="f_doc_type">{{ t('inv.doc_type') }}</label>
           <select id="f_doc_type" name="doc_type">
-            <option value="tax">{{ t('inv.doc_tax') }}</option>
-            <option value="plain">{{ t('inv.doc_plain') }}</option>
+            <option value="tax">{{ fixed_label('invoice_types', 'tax') }}</option>
+            <option value="plain">{{ fixed_label('invoice_types', 'plain') }}</option>
           </select>
         </div>
         <div class="field">

@@ -1,0 +1,18 @@
+{% macro car_preview(preview, vehicle_id, photo_version, large=false) -%}
+  {% set reference = preview.reference %}
+  {% set kind = 'veh.actual_photo' if photo_version else ('veh.reference_photo' if reference else ('veh.generic_preview' if preview.illustration == 'generic' else 'veh.model_preview')) %}
+  <span class="vehicle-preview{{ ' vehicle-preview-large' if large else '' }}"
+        title="{{ t(kind) }}" aria-hidden="true">
+    {% if photo_version %}
+      <img src="/vehicles/{{ vehicle_id }}/photo?v={{ photo_version }}" alt=""{% if not large %} loading="lazy"{% endif %}>
+    {% elif reference %}
+      <img src="{{ static('img/vehicles/' ~ reference.filename) }}" alt=""{% if not large %} loading="lazy"{% endif %}>
+    {% else %}
+      {% set asset = 'img/vehicles/illustrations/' ~ preview.illustration %}
+      <span class="vehicle-illustration-paint"
+            style="--vehicle-mask:url('{{ static(asset ~ '-paint.png') }}');--vehicle-color:{{ preview.paint or '#a0a9b5' }}"></span>
+      <img class="vehicle-illustration" src="{{ static(asset ~ '.png') }}" alt=""{% if not large %} loading="lazy"{% endif %}>
+    {% endif %}
+    {% if preview.paint %}<span class="vehicle-paint" style="--paint:{{ preview.paint }}"></span>{% endif %}
+  </span>
+{%- endmacro %}

@@ -11,6 +11,7 @@
     {{ countline(counts_for('customers'), 'count.customers') }}
   </div>
   <div class="actions">
+    <a class="btn" href="/settings/whatsapp?kind=greeting">{{ t('wa.title') }}</a>
     <a class="btn" href="/customers/import/template">{{ t('imp.template') }}</a>
     <a class="btn" href="/customers/import">{{ t('imp.title') }}</a>
     <a class="btn accent" href="/customers/new">{{ t('cust.new') }}</a>
@@ -18,7 +19,7 @@
 </div>
 
 <form class="toolbar" method="get" action="/customers">
-  <input class="grow" type="search" name="q" value="{{ q }}"
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}"
          placeholder="{{ t('cust.search_hint') }}" aria-label="{{ t('action.search') }}">
 
   {# The two things the data layer could always narrow by and the page never
@@ -34,9 +35,9 @@
 
   <select name="alert" aria-label="{{ t('cust.alert') }}">
     <option value="">{{ t('cust.any_alert') }}</option>
-    {% for level in ('refuse', 'caution', 'note') %}
+    {% for level in ('refuse', 'check', 'note') %}
       <option value="{{ level }}" {% if alert == level %}selected{% endif %}>
-        {{ t('alert.' ~ level) }}
+        {{ fixed_label('customer_alerts', level) }}
       </option>
     {% endfor %}
   </select>

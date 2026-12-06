@@ -133,8 +133,8 @@
         <div class="field">
           <label for="f_kind">{{ t('att.kind') }}</label>
           <select id="f_kind" name="kind">
-            {% for k in ['invoice', 'document', 'photo', 'other'] %}
-            <option value="{{ k }}">{{ t('att.kind_' ~ k) }}</option>
+            {% for k in fixed_options.attachment_kinds %}
+            <option value="{{ k }}">{{ fixed_label('attachment_kinds', k) }}</option>
             {% endfor %}
           </select>
         </div>

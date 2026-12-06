@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_whatsapp_templates.html" import template_form with context %}
+{% from "_pager.html" import pager with context %}
+{% from "_picker.html" import customer_search with context %}
+{% block title %}{{ t('wa.title') }}{% endblock %}
+
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ t('wa.title') }}</h1>
+    <p class="hint">{{ t('wa.choose') }}</p>
+  </div>
+  <div class="actions"><a class="btn" href="/settings">{{ t('nav.settings') }}</a></div>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>{{ t('wa.choose_customer') }}</h2></div>
+  <form class="panel-body" method="get" action="/settings/whatsapp#wa-compose">
+    <input type="hidden" name="audience" value="{{ audience }}">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="page" value="{{ recipients.number }}">
+    <div class="grid-2">
+      <div class="field">
+        <label for="wa_customer">{{ t('inv.customer') }}</label>
+        {{ customer_search('wa_customer', 'wa.picker_hint') }}
+        <select id="wa_customer" name="customer" required>
+          <option value="">{{ t('inv.select_customer') }}</option>
+          {% set chosen = draft_customer['id'] if draft_customer else none %}
+          {% for row in picker_customers(chosen) %}
+            <option value="{{ row['id'] }}"{% if row['id'] == chosen %} selected{% endif %}>
+              {{ loc(row, 'name') }}{% if row['phone'] %} · {{ row['phone'] }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="wa_kind">{{ t('wa.kind') }}</label>
+        <select id="wa_kind" name="kind">
+          {% for code in kinds %}
+            <option value="{{ code }}"{% if code == kind %} selected{% endif %}>{{ fixed_label('whatsapp_types', code) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn accent" type="submit">{{ t('wa.review') }}</button>
+  </form>
+</section>
+
+{% if draft_customer %}
+<section class="panel" id="wa-compose">
+  <div class="panel-head"><h2>{{ t('wa.draft') }}</h2></div>
+  {% if draft_number %}
+  <form class="panel-body" action="/settings/whatsapp/open" method="post" target="_blank" rel="noopener noreferrer">
+    <input type="hidden" name="customer_id" value="{{ draft_customer['id'] }}">
+    <div class="field">
+      <label for="wa_message">{{ loc(draft_customer, 'name') }} · <bdi>{{ draft_customer['phone'] }}</bdi></label>
+      <textarea id="wa_message" name="message" rows="4" maxlength="{{ message_limit }}"
+                required>{{ draft_message }}</textarea>
+    </div>
+    <div class="field whatsapp-image-field">
+      <label for="wa_image">{{ t('wa.image') }}</label>
+      <input id="wa_image" type="file" accept="image/jpeg,image/png,image/webp"
+             aria-describedby="wa_image_hint">
+      <p id="wa_image_hint" class="hint">{{ t('wa.image_hint') }}</p>
+      <img id="wa_image_preview" alt="{{ t('wa.image_preview') }}" hidden>
+    </div>
+    <button class="btn accent" type="submit">{{ t('wa.open') }}</button>
+  </form>
+  {% else %}
+  <div class="panel-body">
+    <p><strong>{{ loc(draft_customer, 'name') }}</strong> · {{ t('wa.invalid_number') }}</p>
+    <a class="btn" href="/customers/{{ draft_customer['id'] }}/edit">{{ t('action.edit') }}</a>
+  </div>
+  {% endif %}
+</section>
+{% elif customer_unavailable %}
+  <div class="flash error" id="wa-compose">{{ t('wa.customer_unavailable') }}</div>
+{% endif %}
+
+<details class="panel wa-templates">
+  <summary class="panel-head settings-panel-head settings-panel-whatsapp">{{ t('wa.templates') }}</summary>
+  {{ template_form() }}
+</details>
+
+<h2>{{ t('wa.browse') }}</h2>
+<form class="toolbar" method="get" action="/settings/whatsapp">
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}" maxlength="100"
+         placeholder="{{ t('cust.search_hint') }}" aria-label="{{ t('action.search') }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <select name="audience" aria-label="{{ t('wa.audience') }}">
+    <option value="all"{% if audience == 'all' %} selected{% endif %}>{{ fixed_label('whatsapp_audiences', 'all') }}</option>
+    <option value="overdue"{% if audience == 'overdue' %} selected{% endif %}>{{ fixed_label('whatsapp_audiences', 'overdue') }} ({{ reminder_days }})</option>
+  </select>
+  <button class="btn" type="submit">{{ t('action.apply') }}</button>
+</form>
+<p class="hint">{{ t('wa.visit_hint') }}</p>
+
+<div class="panel">
+  {% if recipients.rows %}
+  <div class="panel-body tight scrollx">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('cust.name') }}</th>
+          <th scope="col">{{ t('cust.phone') }}</th>
+          <th scope="col">{{ t('wa.visit') }}</th>
+          <th scope="col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in recipients.rows %}
+        <tr>
+          <td><a href="/customers/{{ row['id'] }}">{{ loc(row, 'name') }}</a></td>
+          <td class="tight"><bdi>{{ row['phone'] }}</bdi></td>
+          <td class="tight"><bdi>{{ row['last_visit'] or t('wa.no_visit') }}</bdi></td>
+          <td>
+            {% if row['id'] in links %}
+              <a class="btn small" href="{{ links[row['id']] }}">{{ t('wa.review') }}</a>
+            {% else %}
+              <span class="secondary">{{ t('wa.invalid_number') }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(recipients, request) }}
+  {% else %}
+    <div class="empty">
+    <p>{{ t('wa.no_overdue') if audience == 'overdue' and not q else t('msg.no_results') }}</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static('js/picker.js') }}"></script>
+{% if draft_number %}<script src="{{ static('js/whatsapp-image.js') }}"></script>{% endif %}
+{% endblock %}

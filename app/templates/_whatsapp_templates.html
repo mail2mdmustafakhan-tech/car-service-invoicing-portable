@@ -1,0 +1,20 @@
+{% from "_macros.html" import field with context %}
+
+{% macro template_form(from_settings=false) -%}
+<form class="panel-body" action="/settings/whatsapp/templates" method="post">
+  {% if from_settings %}<input type="hidden" name="from_settings" value="true">{% endif %}
+  <p class="hint">{{ t('wa.template_language') }} <strong>{{ LANGUAGES[lang] }}</strong></p>
+  {{ field('days', t('wa.days'), settings['whatsapp_reminder_days'], type='number', required=True, attrs='min="1" max="3650"') }}
+  <p class="hint">{{ t('wa.tokens') }}</p>
+  <div class="grid-3">
+    {% for code in fixed_options.whatsapp_types %}
+      <div class="field">
+        <label for="wa_template_{{ code }}">{{ fixed_label('whatsapp_types', code) }}</label>
+        <textarea id="wa_template_{{ code }}" name="{{ code }}" rows="5"
+                  maxlength="{{ whatsapp_template_limit }}">{{ settings['whatsapp_' ~ code ~ '_' ~ lang] or t('wa.default.' ~ code) }}</textarea>
+      </div>
+    {% endfor %}
+  </div>
+  <button class="btn settings-whatsapp" type="submit">{{ t('wa.save_templates') }}</button>
+</form>
+{%- endmacro %}

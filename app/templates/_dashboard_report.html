@@ -1,0 +1,108 @@
+{% from "_report_column_chart.html" import column_chart with context %}
+{% from "_dashboard_section.html" import section_summary with context %}
+{% macro metric_value(metric, amount) -%}
+  {{ '{:,}'.format(amount) if metric in ('invoices', 'customers') else report_money(amount) }}
+{%- endmacro %}
+<details id="dashboard-reports" class="panel report-panel dashboard-disclosure"{% if request.query_params.get("view") or request.query_params.get("period") %} open{% endif %}>
+  {{ section_summary(t('report.title'), 'dashboard-report-title') }}
+  <div class="panel-body">
+    <form method="get" action="/#dashboard-reports" class="report-filters" data-report-form>
+      <input type="hidden" name="make" value="{{ request.query_params.get('make', '') }}">
+      <div class="field">
+        <label for="report-view">{{ t('report.view') }}</label>
+        <select id="report-view" name="view">
+          {% for code in ('monthly', 'yearly') %}<option value="{{ code }}"{% if report.view == code %} selected{% endif %}>{{ fixed_label('report_views', code) }}</option>{% endfor %}
+        </select>
+      </div>
+      {% for field, label, value in [('period', 'report.period', report.primary.label), ('compare', 'report.compare', report.comparison.label)] %}
+      <div class="field">
+        <label for="report-{{ field }}">{{ t(label) }}</label>
+        {% if report.view == 'yearly' %}
+          <input id="report-{{ field }}" name="{{ field }}" type="number" min="1900" max="{{ report.today[:4] }}" value="{{ value }}" required>
+        {% else %}
+          <input id="report-{{ field }}" name="{{ field }}" type="month" min="1900-01" max="{{ report.today[:7] }}" value="{{ value }}" required>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <div class="field">
+        <label for="report-make">{{ t('veh.make') }}</label>
+        <select id="report-make" name="report_make">
+          <option value="">{{ t('dash.all_makes') }}</option>
+          {% for make in report.makes %}<option value="{{ make }}"{% if make == report.make %} selected{% endif %}>{{ make }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="report-category">{{ t('cust.category') }}</label>
+        <select id="report-category" name="report_category">
+          <option value="">{{ t('status.all') }}</option>
+          {% for category in report.categories %}<option value="{{ category }}"{% if category == report.category %} selected{% endif %}>{{ opt_label('customer_types', category) }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="report-type">{{ t('inv.doc_type') }}</label>
+        <select id="report-type" name="report_type">
+          <option value="">{{ t('status.all') }}</option>
+          {% for code in fixed_options.invoice_types %}<option value="{{ code }}"{% if code == report.doc_type %} selected{% endif %}>{{ fixed_label('invoice_types', code) }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="report-currency">{{ t('set.currency') }}</label>
+        <select id="report-currency" name="report_currency">
+          {% for code in report.currencies %}<option{% if code == report.currency %} selected{% endif %}>{{ code }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="report-filter-actions">
+        <button class="btn accent" type="submit">{{ t('action.apply') }}</button>
+        <a class="btn link" href="/#dashboard-reports">{{ t('action.clear') }}</a>
+      </div>
+    </form>
+
+    <div class="report-summary">
+      {% for metric in report.metrics[:3] %}
+      <div><strong>{{ metric_value(metric, report.primary[metric]) }}</strong><span>{{ t('report.' ~ metric) }}</span></div>
+      {% endfor %}
+    </div>
+    <p class="hint">{{ t('report.balance_hint') }}</p>
+
+    <h3>{{ t('report.comparison') }}</h3>
+    <div class="scrollx">
+      <table class="ledger">
+        <thead><tr><th scope="col">{{ t('report.measure') }}</th>
+          <th scope="col" class="num"><bdi>{{ report.primary.label }}</bdi></th>
+          <th scope="col" class="num"><bdi>{{ report.comparison.label }}</bdi></th>
+          <th scope="col" class="num">{{ t('report.change') }}</th></tr></thead>
+        <tbody>
+        {% for metric in report.metrics %}
+          <tr><th scope="row">{{ t('report.' ~ metric) }}</th>
+            <td class="num">{{ metric_value(metric, report.primary[metric]) }}</td>
+            <td class="num">{{ metric_value(metric, report.comparison[metric]) }}</td>
+            <td class="num"><bdi>{{ '+' if report.diff[metric] > 0 else '' }}{{ metric_value(metric, report.diff[metric]) }}</bdi></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <p class="hint report-chart-help">{{ t('report.column_hint') }}</p>
+    <div class="report-charts">
+      {% for metric in report.metrics[:3] %}
+        {% set series = namespace(points=[]) %}
+        {% for row in report.trend %}
+          {% set series.points = series.points + [(row.label, row[metric])] %}
+        {% endfor %}
+        {{ column_chart(series.points, t('report.' ~ metric), report.currency, report.primary.label, metric) }}
+      {% endfor %}
+
+      {% set makes = namespace(points=[]) %}
+      {% for label, amount in report.by_make %}
+        {% set makes.points = makes.points + [(label or t('report.no_make'), amount)] %}
+      {% endfor %}
+      {{ column_chart(makes.points, t('report.sales_make'), report.currency) }}
+
+      {% set categories = namespace(points=[]) %}
+      {% for code, amount in report.by_category %}
+        {% set categories.points = categories.points + [(opt_label('customer_types', code) or t('report.no_category'), amount)] %}
+      {% endfor %}
+      {{ column_chart(categories.points, t('report.sales_category'), report.currency) }}
+    </div>
+  </div>
+</details>

@@ -7,7 +7,7 @@
 #}
 {% from "_icons.html" import icon with context %}
 <!doctype html>
-<html lang="{{ lang }}" dir="{{ dir }}">
+<html lang="{{ lang }}" dir="{{ dir }}" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,7 +23,7 @@
     between the operating system and the application does not show.
   #}
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#24306b">
+  <meta name="theme-color" content="#0c0d10">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -47,8 +47,7 @@
                 document.documentElement.setAttribute("data-theme", saved);
             }
         } catch (e) {
-            /* Private browsing, or storage turned off. Light is the default
-               and the page is perfectly usable; nothing to recover from. */
+            /* Browsers with storage disabled use the default theme. */
         }
     })();
   </script>
@@ -78,21 +77,28 @@
 #}
 <header class="topbar">
   <div class="topbar-brand">
-    <a class="brandmark" href="/">
+    <div class="brandmark">
       {% if has_logo %}
         {# Sits on a white chip: most logos are dark ink, which would vanish
            against the dark bar. #}
-        <img src="{{ logo_url }}" alt="">
+        <a class="brand-logo-link" href="https://advgaragegroup.com/" target="_blank" rel="noopener noreferrer"
+           aria-label="{{ t('nav.workshop_website') }}">
+          <img src="{{ logo_url }}" alt=""{% if website_logo %} class="website-workshop-logo"{% endif %}>
+        </a>
       {% endif %}
-      <span class="brandtext">
+      <a class="brandtext" href="/">
         <span class="wordmark">{{ loc(settings, 'business_name_en') or t('app.name') }}</span>
         {% if loc(settings, 'business_tagline_en') %}
           <span class="tagline">{{ loc(settings, 'business_tagline_en') }}</span>
         {% endif %}
-      </span>
-    </a>
+      </a>
+    </div>
 
     <div class="topbar-tools">
+      <a class="notification-link" href="/notifications" aria-label="{{ t('notice.title') }}" title="{{ t('notice.title') }}">
+        {{ icon('notifications') }}
+        {% if unread_notifications %}<span class="notification-badge">{{ unread_notifications }}</span>{% endif %}
+      </a>
       <button type="button" class="themetoggle" id="themetoggle"
               aria-label="{{ t('nav.theme') }}" title="{{ t('nav.theme') }}">
         <span class="theme-ico theme-ico-sun">{{ icon('sun') }}</span>
@@ -157,5 +163,6 @@
 
 <script src="{{ static('js/theme.js') }}"></script>
 {% block scripts %}{% endblock %}
+<script src="{{ static('js/touch-suggestions.js') }}" data-label="{{ t('pick.suggestions') }}"></script>
 </body>
 </html>

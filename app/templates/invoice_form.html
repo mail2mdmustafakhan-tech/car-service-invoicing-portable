@@ -211,8 +211,8 @@
                        inputmode="decimal"
                        value="{% if editing %}{% if invoice['discount_mode'] == 'percent' and invoice['discount_rate_bp'] %}{{ fmt_rate(invoice['discount_rate_bp']) }}{% elif invoice['discount_minor'] %}{{ from_minor(invoice['discount_minor']) }}{% endif %}{% endif %}">
                 <select name="discount_mode" id="f_discount_mode" aria-label="{{ t('inv.discount_mode') }}">
-                  <option value="amount" {% if not editing or invoice['discount_mode'] != 'percent' %}selected{% endif %}>{{ currency }}</option>
-                  <option value="percent" {% if editing and invoice['discount_mode'] == 'percent' %}selected{% endif %}>%</option>
+                  <option value="amount" {% if not editing or invoice['discount_mode'] != 'percent' %}selected{% endif %}>{{ fixed_label('discount_modes', 'amount', currency) }}</option>
+                  <option value="percent" {% if editing and invoice['discount_mode'] == 'percent' %}selected{% endif %}>{{ fixed_label('discount_modes', 'percent') }}</option>
                 </select>
               </div>
               <p class="hint">{{ t('inv.discount_hint') }}</p>

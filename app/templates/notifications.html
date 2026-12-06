@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager with context %}
+{% block title %}{{ t('notice.title') }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>{{ t('notice.title') }}</h1>
+    <p class="hint">{{ t('notice.visit_rule') }}</p>
+  </div>
+</div>
+
+<nav class="notice-summary" aria-label="{{ t('notice.categories') }}">
+  <a class="notice-category" href="/notifications?show=unread">
+    <strong>{{ unread_notifications }}</strong><span>{{ t('notice.unread') }}</span>
+  </a>
+  {% for key in kinds %}
+    <a class="notice-category" href="/notifications?kind={{ key }}&amp;show=unread">
+      <strong>{{ unread[key] }}</strong><span>{{ t('notice.' ~ key) }}</span>
+    </a>
+  {% endfor %}
+</nav>
+
+<form class="toolbar" method="get" action="/notifications">
+  <label for="notice-kind">{{ t('notice.category') }}</label>
+  <select id="notice-kind" name="kind">
+    <option value="">{{ t('status.all') }}</option>
+    {% for key in kinds %}
+      <option value="{{ key }}"{% if key == kind %} selected{% endif %}>{{ fixed_label('notification_types', key) }}</option>
+    {% endfor %}
+  </select>
+  <label for="notice-show">{{ t('notice.show') }}</label>
+  <select id="notice-show" name="show">
+    {% for value in ('unread', 'read', 'all') %}
+      <option value="{{ value }}"{% if value == show %} selected{% endif %}>{{ fixed_label('notification_visibility', value) }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">{{ t('action.apply') }}</button>
+</form>
+
+<section class="panel">
+  {% if page.rows %}
+  <ul class="notice-list">
+    {% for row in page.rows %}
+      {% if row.kind == 'inactive' %}
+        {% set link = '/customers/' ~ row.source_id %}
+      {% elif row.kind == 'unpaid' %}
+        {% set link = '/invoices/' ~ row.source_id %}
+      {% elif row.kind == 'estimate' %}
+        {% set link = '/estimates/' ~ row.source_id %}
+      {% else %}
+        {% set link = '/contracts/' ~ row.source_id %}
+      {% endif %}
+      <li class="notice-row" {% if not row.read_at %}data-unread{% endif %}>
+        <div>
+          <strong>{{ t('notice.' ~ row.kind) }}{% if not row.read_at %}<span class="notice-dot" aria-hidden="true"></span>{% endif %}</strong>
+          <div><a href="{{ link }}">{{ loc(row, 'name') }}{% if row.reference %} · {{ row.reference }}{% endif %}</a></div>
+          <div class="hint">{{ t('notice.date_' ~ row.kind) }} <bdi>{{ row.date_value }}</bdi>
+            {% if row.amount %} · {{ notice_money(row.amount, row.currency) }}{% endif %}
+          </div>
+        </div>
+        <div class="row-actions">
+          {% if row.kind == 'inactive' %}
+            <a class="btn small" href="/settings/whatsapp?kind=reminder&amp;customer={{ row.source_id }}#wa-compose">{{ t('wa.review') }}</a>
+          {% endif %}
+          <form method="post" action="/notifications/read">
+            <input type="hidden" name="kind" value="{{ row.kind }}">
+            <input type="hidden" name="subject" value="{{ row.source_id }}">
+            <input type="hidden" name="event" value="{{ row.event_key }}">
+            <input type="hidden" name="show" value="{{ show }}">
+            <input type="hidden" name="filter_kind" value="{{ kind }}">
+            <button class="btn small" name="read" value="{{ 0 if row.read_at else 1 }}">
+              {{ t('notice.mark_unread' if row.read_at else 'notice.mark_read') }}
+            </button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {{ pager(page, request) }}
+  {% else %}
+    <div class="empty"><p>{{ t('notice.empty') }}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

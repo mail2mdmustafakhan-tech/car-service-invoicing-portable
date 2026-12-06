@@ -2,6 +2,7 @@
 {% from "_sortable.html" import sort_th with context %}
 {% from "_counts.html" import countline with context %}
 {% from "_pager.html" import pager with context %}
+{% from "_vehicle_preview.html" import car_preview with context %}
 {% block title %}{{ t('veh.title') }}{% endblock %}
 
 {% block content %}
@@ -19,7 +20,7 @@
 </div>
 
 <form class="toolbar" method="get" action="/vehicles">
-  <input class="grow" type="search" name="q" value="{{ q }}"
+  <input class="grow" type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}"
          placeholder="{{ t('veh.search_hint') }}" aria-label="{{ t('action.search') }}">
   <div class="check">
     <input type="checkbox" id="inactive" name="inactive" value="1" {% if inactive %}checked{% endif %}>
@@ -53,7 +54,12 @@
             <a href="/vehicles/{{ v['id'] }}">{{ v['plate_no'] }}</a>
             {% if not v['is_active'] %}<span class="pill draft">{{ t('cust.inactive') }}</span>{% endif %}
           </td>
-          <td>{{ (v['make'] ~ ' ' ~ v['model']) | trim or '—' }}</td>
+          <td>
+            <div class="vehicle-preview-cell">
+              {{ car_preview(vehicle_preview(v), v.id, photo_versions.get(v.id)) }}
+              <span>{{ (v['make'] ~ ' ' ~ v['model']) | trim or '—' }}</span>
+            </div>
+          </td>
           <td class="num">{{ v['model_year'] or '—' }}</td>
           <td>{{ v['colour'] or '—' }}</td>
           <td><a href="/customers/{{ v['customer_id'] }}">{{ v['customer_name'] }}</a></td>

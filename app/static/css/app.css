@@ -17,6 +17,31 @@
    No build step, no framework. Edit this file and refresh the page.
    ========================================================================== */
 
+@font-face {
+    font-family: "Inter";
+    src: url("../fonts/Inter-Latin.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+                   U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+                   U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Noto Sans Arabic";
+    src: url("../fonts/NotoSansArabic-Arabic.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F,
+                   U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE,
+                   U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37,
+                   U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52,
+                   U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64,
+                   U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3,
+                   U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+
 :root {
     /* Which way round the browser should draw the things it draws itself:
        the arrow on a dropdown, the calendar on a date field, scrollbars,
@@ -34,35 +59,38 @@
        chasing the date picker separately. */
     color-scheme: light;
 
-    /* Ink and paper: cool slate rather than warm black, so the amber accent
-       below reads as a deliberate signal and not as decoration. */
-    --ink:          #16202b;
-    --ink-soft:     #4a5a6a;
+    /* Charcoal and steel are the garage's base colours. */
+    --ink:          #191b20;
+    --ink-soft:     #454a54;
     /* Raised from #7c8a98, which was 3.53:1 on white -- under AA for
        normal text, and this token carries every hint, the secondary
        column in every table and the whole footer. 5.63:1 now, which
        also leaves the watermark room to pass over it. */
-    --ink-faint:    #5b6977;
-    --paper:        #f6f7f9;
+    --ink-faint:    #59616f;
+    --paper:        #f4f4f3;
     --surface:      #ffffff;
-    --rule:         #dce1e6;
-    --rule-strong:  #b9c2cb;
+    --rule:         #dbdde1;
+    --rule-strong:  #b6bac3;
 
-    /* Workshop amber. Reserved for two things only: money still owed, and
-       the one primary action on a page. Using it anywhere else would cost it
-       its meaning. */
+    --brand-charcoal: #0c0d10;
+    --brand-panel:    #15171b;
+    --brand-red:      #d9231a;
+    --brand-red-hover:#a11a13;
+    --on-brand-red:   #ffffff;
+
+    /* Amber identifies outstanding balances and warnings. */
     --amber:        #b4740a;
     --amber-soft:   #fdf4e3;
     --amber-rule:   #e8c98a;
 
     --paid:         #0f6b4f;
     --paid-soft:    #e8f4ef;
-    --void:         #a4262c;
-    --void-soft:    #fbecec;
+    --void:         #8b2025;
+    --void-soft:    #d5c9c9;
     --draft:        #5a6876;
     --draft-soft:   #eef1f4;
 
-    --focus:        #2563eb;
+    --focus:        #2451e0;
 
     /* Deeper inks for text sitting on the soft tints above, and the hairline
        and hover values the tints need. Separated out because dark has to
@@ -70,25 +98,25 @@
        glow on charcoal. */
     --paid-ink:     #0b4c38;
     --paid-rule:    #bcdfd1;
-    --void-ink:     #7d1d22;
-    --void-rule:    #ecc3c5;
+    --void-ink:     #6a191d;
+    --void-rule:    #c9a6a7;
     --draft-rule:   #d5dbe1;
     --amber-deep:   #9c6408;
     /* Text sitting ON the amber button. White here; on the dark theme the
        amber itself lightens, so white would wash out and the ink flips. */
     --on-amber:     #ffffff;
-    --row-hover:    #fafbfc;
+    --row-hover:    #f9f9fa;
 
     /* Charts. The bars ask nobody to tell colours apart: the largest row is
        the accent and every other row is one quiet tone, which is what makes
        the answer the thing the eye lands on. The track has to stay lighter
        than the quiet tone or a small bar disappears into it -- which is
        exactly how the old five-step ramp failed. */
-    --chart-bar:    #9db4c9;
-    --chart-top:    #24306b;
-    --chart-track:  #eef1f4;
-    --chart-line:   #1f4d7a;
-    --chart-fill:   #dce7f2;
+    --chart-bar:    #9aaecb;
+    --chart-top:    #2451e0;
+    --chart-track:  #eceff5;
+    --chart-line:   #2451e0;
+    --chart-fill:   #dce6ff;
 
     /* Slice colours for the donut -- the one chart that does ask. A fixed
        order, never cycled, checked for colour-vision separation and for
@@ -101,14 +129,14 @@
     --slice-4: #eda100;
     --slice-5: #e87ba4;
     --slice-6: #008300;
-    --btn-hover:    #f1f3f5;
+    --btn-hover:    #f1f2f4;
 
     /* A little more colour than the ledger started with, but kept to the
        places where colour carries information: the section a figure belongs
        to. Each is a tint and an ink that pass contrast on both papers. */
-    --accent:       #24306b;   /* the navy of the ARC roundel */
-    --accent-soft:  #eef1fb;
-    --accent-ink:   #2c3a7d;
+    --accent:       #2451e0;
+    --accent-soft:  #edf1ff;
+    --accent-ink:   #2249ba;
     --info:         #1d6a8c;
     --info-soft:    #e6f3f8;
     --plum:         #6b3f7a;
@@ -127,11 +155,8 @@
     --radius:    4px;
     --radius-lg: 6px;
 
-    /* One family, in both scripts. The Arabic stack is listed first for the
-       Arabic faces so Arabic text gets a proper face rather than a fallback
-       with clipped diacritics. */
-    --font: "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans Arabic",
-            "Noto Kufi Arabic", "Dubai", Tahoma, "Helvetica Neue", Arial, sans-serif;
+    --font: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans Arabic",
+            "Segoe UI", Tahoma, Arial, sans-serif;
 
     --shadow-raised: 0 1px 2px rgba(22, 32, 43, 0.06),
                      0 8px 24px -12px rgba(22, 32, 43, 0.18);
@@ -157,15 +182,15 @@
 [data-theme="dark"] {
     color-scheme: dark;
 
-    --ink:          #e8edf2;
-    --ink-soft:     #a8b5c2;
+    --ink:          #f2f2ef;
+    --ink-soft:     #c0c2c8;
     /* 4.55:1 before: it cleared AA by a hair and stopped clearing it
        the moment anything was laid over it. 5.66:1 now. */
-    --ink-faint:    #8c9baa;
-    --paper:        #11161c;
-    --surface:      #1a212a;
-    --rule:         #2b3642;
-    --rule-strong:  #3e4b59;
+    --ink-faint:    #a3a6af;
+    --paper:        #0c0d10;
+    --surface:      #15171b;
+    --rule:         #2d3037;
+    --rule-strong:  #4b4f57;
 
     --amber:        #e0a23c;
     --amber-soft:   #33280f;
@@ -173,16 +198,16 @@
 
     --paid:         #4cc39a;
     --paid-soft:    #10322a;
-    --void:         #f08b8f;
-    --void-soft:    #3a1e20;
+    --void:         #cc767a;
+    --void-soft:    #31191b;
     --draft:        #9aa7b4;
     --draft-soft:   #242d37;
 
-    --focus:        #6ea8fe;
+    --focus:        #96b0ff;
 
-    --accent:       #8fa3e8;
-    --accent-soft:  #1d2440;
-    --accent-ink:   #a9b8ef;
+    --accent:       #96b0ff;
+    --accent-soft:  #1b2644;
+    --accent-ink:   #b4c5ff;
     --info:         #6dc0dd;
     --info-soft:    #152b34;
     --plum:         #c49ad4;
@@ -192,22 +217,22 @@
 
     --paid-ink:     #8fe0c2;
     --paid-rule:    #1d5244;
-    --void-ink:     #f5b4b7;
-    --void-rule:    #5c2e31;
+    --void-ink:     #d0999c;
+    --void-rule:    #4e272a;
     --draft-rule:   #353f4b;
     --amber-deep:   #f0b659;
     --on-amber:     #1a1203;
-    --row-hover:    #212a34;
+    --row-hover:    #20232b;
 
     /* Charts, stepped for the dark surface rather than lightened from the
        light values. The whole analytics section used to render as an empty
        rectangle here, because the chart colours were hex literals chosen
        against white and were being drawn near-black on near-black. */
-    --chart-bar:    #5b728c;
-    --chart-top:    #8fa3e8;
-    --chart-track:  #232c37;
-    --chart-line:   #8fa3e8;
-    --chart-fill:   #1d2440;
+    --chart-bar:    #62718c;
+    --chart-top:    #96b0ff;
+    --chart-track:  #242832;
+    --chart-line:   #96b0ff;
+    --chart-fill:   #1b2644;
 
     /* The same eight hues stepped for this surface, not an automatic flip.
        All six clear 3:1 against the dark card. */
@@ -217,7 +242,7 @@
     --slice-4: #c98500;
     --slice-5: #d55181;
     --slice-6: #0ca30c;
-    --btn-hover:    #273140;
+    --btn-hover:    #262931;
 
     /* On a dark surface a drop shadow is invisible; depth has to come from
        the surface being lighter than the paper, plus a hairline. */
@@ -228,6 +253,13 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
+
+html:lang(en) .pagehead h1 {
+    font-weight: 650;
+    letter-spacing: -0.028em;
+}
+
+html:lang(ar) :is(h1, h2, h3, .wordmark) { letter-spacing: normal; }
 
 body {
     margin: 0;
@@ -278,15 +310,9 @@ h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
    -------------------------------------------------------------------------- */
 
 .topbar {
-    /* A wider sweep than before, moving through the navy of the ARC roundel
-       and back down. Still dark enough everywhere that white text keeps its
-       contrast -- a gradient that forces the eye to work on half the bar is
-       decoration bought at the reader's expense. */
-    background:
-        radial-gradient(120% 180% at 18% -40%, rgba(96, 124, 214, 0.22), transparent 62%),
-        linear-gradient(104deg, #0e1623 0%, #1a2748 34%, #24306b 58%, #16213c 82%, #101827 100%);
+    background: linear-gradient(115deg, var(--brand-charcoal) 15%, var(--brand-panel) 62%, var(--brand-charcoal));
     color: #fff;
-    border-block-end: 3px solid var(--amber);
+    border-block-end: 3px solid var(--brand-red);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
                 inset 0 -1px 0 rgba(0, 0, 0, 0.25);
 }
@@ -311,7 +337,8 @@ h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
     margin-inline-end: auto;
     min-width: 0;
 }
-.brandmark:hover { text-decoration: none; opacity: 0.9; }
+.brandmark a:hover { text-decoration: none; opacity: 0.9; }
+.brand-logo-link { display: inline-flex; flex: none; }
 /* Logos are usually dark ink, which would disappear against the dark bar,
    so the image sits on a white chip. */
 .brandmark img {
@@ -325,6 +352,23 @@ h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
     object-fit: contain;
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
 }
+.brandmark img.website-workshop-logo {
+    max-width: 122px;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+}
+.settings-logo {
+    height: 72px;
+    width: auto;
+    max-width: 140px;
+    object-fit: contain;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 6px;
+    background: #fff;
+}
+.settings-logo.website-workshop-logo { background: var(--brand-panel); }
 .brandtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wordmark {
     color: #fff;
@@ -373,7 +417,7 @@ h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
     border-radius: 999px;
 }
 .langswitch a:hover { background: rgba(255,255,255,0.12); color: #fff; text-decoration: none; }
-.langswitch a.active { color: var(--ink); background: var(--amber-rule); font-weight: 600; }
+.langswitch a.active { color: #fff; background: #343840; font-weight: 600; }
 
 /* ---- Row two: where you can go ------------------------------------------
    The sections now have the full width of the screen to themselves, so they
@@ -404,10 +448,10 @@ h3 { font-size: 0.95rem; color: var(--ink-soft); font-weight: 600; }
 .topnav a .ico { flex: none; opacity: 0.85; }
 .topnav a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; text-decoration: none; }
 .topnav a[aria-current="page"] {
-    background: rgba(255, 255, 255, 0.16);
+    background: #282a31;
     color: #fff;
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 -2px 0 var(--brand-red);
 }
 .topnav a[aria-current="page"] .ico { opacity: 1; }
 
@@ -591,11 +635,14 @@ table.ledger td,
 .btn.primary:hover { background: var(--ink-soft); }
 
 .btn.accent {
-    background: var(--amber);
-    border-color: var(--amber);
-    color: var(--on-amber);
+    background: var(--brand-red);
+    border-color: var(--brand-red);
+    color: var(--on-brand-red);
 }
-.btn.accent:hover { background: var(--amber-deep); }
+.btn.accent:hover {
+    background: var(--brand-red-hover);
+    border-color: var(--brand-red-hover);
+}
 
 .btn.danger { color: var(--void); border-color: var(--void-rule); background: var(--surface); }
 .btn.danger:hover { background: var(--void-soft); }
@@ -732,6 +779,7 @@ textarea { min-height: 72px; resize: vertical; }
 .figure.owed .value { color: var(--amber); }
 
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+.cols > .panel { min-width: 0; }
 
 /* --------------------------------------------------------------------------
    Definition lists, used for customer and vehicle details
@@ -1043,6 +1091,279 @@ tr.muted td { opacity: 0.55; }
 }
 
 
+.vehicle-preview-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+.vehicle-preview {
+    display: grid;
+    place-items: center;
+    position: relative;
+    flex: none;
+    width: 5.5rem;
+    aspect-ratio: 7 / 4;
+    border-radius: var(--radius);
+    background: radial-gradient(ellipse at 52% 35%, #e8edf3 10%, #b4bfce 100%);
+    color: #546477;
+}
+.vehicle-preview img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: block;
+    object-fit: contain;
+    border-radius: inherit;
+}
+.vehicle-illustration-paint {
+    position: absolute;
+    inset: 0;
+    background: var(--vehicle-color);
+    -webkit-mask: var(--vehicle-mask) center / contain no-repeat;
+    mask: var(--vehicle-mask) center / contain no-repeat;
+}
+.vehicle-preview .vehicle-illustration { position: relative; }
+.vehicle-paint {
+    position: absolute;
+    inset-inline-end: 0.25rem;
+    inset-block-end: 0.25rem;
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+    background: var(--paint);
+    border: 1px solid #fff;
+    box-shadow: 0 0 0 1px #3b4350;
+}
+.vehicle-photo-actions { margin-block-start: var(--space-3); }
+.vehicle-photo-actions input[type="file"] { max-width: 100%; }
+.vehicle-camera-file + button { margin-inline-start: auto; }
+.vehicle-photo-actions summary { cursor: pointer; }
+.vehicle-photo-actions form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+}
+.vehicle-preview-large { width: 100%; max-width: 26.25rem; }
+.vehicle-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: var(--space-5);
+}
+.vehicle-figure { margin: 0; }
+.vehicle-figure figcaption { margin-block: var(--space-2) 0; }
+
+@media (max-width: 720px) {
+    .vehicle-overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+.notification-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    flex: none;
+    color: #fff;
+}
+.notification-badge {
+    position: absolute;
+    inset-inline-end: -0.15rem;
+    inset-block-start: -0.15rem;
+    padding-inline: 0.3rem;
+    border-radius: 1rem;
+    background: var(--brand-red);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 650;
+}
+.notice-summary, .report-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: var(--space-2);
+    margin-block: var(--space-3) var(--space-4);
+}
+.notice-category, .report-summary > div {
+    display: grid;
+    align-content: start;
+    padding: var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+}
+.notice-category strong, .report-summary strong { font-size: 1.15rem; }
+.notice-category span, .report-summary span { font-size: 0.85rem; color: var(--ink-soft); }
+.notice-category[aria-current="page"] { border-color: var(--focus); }
+.notice-list { list-style: none; margin: 0; padding: 0; }
+.notice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--rule);
+}
+.notice-row .row-actions { flex-wrap: wrap; }
+.notice-dot {
+    display: inline-block;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--brand-red);
+    margin-inline-start: 0.5rem;
+    vertical-align: middle;
+}
+.report-panel { scroll-margin-block-start: var(--space-3); }
+.report-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 0 var(--space-3);
+    align-items: end;
+}
+.report-filters input[type="month"] {
+    width: 100%;
+    min-height: 2.6rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    padding-inline: var(--space-2);
+}
+.report-filter-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-3); }
+.report-chart-help { margin-block: var(--space-4) var(--space-2); }
+.report-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+.report-chart-wide { grid-column: 1 / -1; }
+.report-charts .panel { margin-block-end: 0; min-width: 0; }
+
+.report-column-frame {
+    --plot-height: 11.5rem;
+    --label-room: 1.7rem;
+    --column-min: 6.4rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3) var(--space-3);
+}
+[data-report-series] .report-column-frame { --column-min: 5rem; }
+.report-column-axis {
+    position: relative;
+    list-style: none;
+    height: var(--plot-height);
+    min-width: max-content;
+    padding: 0;
+    margin: var(--label-room) 0 0;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    text-align: end;
+}
+.report-column-axis li {
+    position: relative;
+    top: var(--tick-position);
+    height: 0;
+    transform: translateY(-0.55em);
+}
+.report-column-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    padding-block-start: var(--label-room);
+    overscroll-behavior-inline: contain;
+}
+.report-column-plot {
+    position: relative;
+    min-width: calc(var(--column-count) * var(--column-min));
+}
+.report-column-guides {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--plot-height);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-inline-start: 1px solid var(--rule-strong);
+    pointer-events: none;
+}
+.report-column-guides span { border-block-start: 1px solid var(--rule); }
+.report-column-guides span:last-child { border-color: var(--rule-strong); }
+.report-column-bars {
+    display: grid;
+    grid-template-columns: repeat(var(--column-count), minmax(0, 1fr));
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.report-column-mark {
+    position: relative;
+    height: var(--plot-height);
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--ink);
+}
+button.report-column-mark { cursor: pointer; }
+button.report-column-mark:hover, button.report-column-mark:focus-visible {
+    background: var(--row-hover);
+}
+.report-column-fill {
+    display: block;
+    width: min(56%, 3.25rem);
+    height: var(--bar-height);
+    background: var(--chart-bar);
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+.report-column-mark[aria-pressed="true"] .report-column-fill,
+.report-column-mark:hover .report-column-fill,
+.report-column-mark:focus-visible .report-column-fill {
+    background: var(--chart-top);
+}
+.report-column-value {
+    position: absolute;
+    z-index: 1;
+    inset-block-end: calc(var(--bar-height) + 0.2rem);
+    padding-inline: 0.15rem;
+    font-size: 0.7rem;
+    font-weight: 650;
+    white-space: nowrap;
+    color: var(--ink);
+    background: var(--surface);
+}
+button.report-column-mark:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .report-column-value {
+    visibility: hidden;
+}
+.report-column-label {
+    display: block;
+    overflow-wrap: anywhere;
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 0.76rem;
+}
+.report-column-mark[aria-pressed="true"] + .report-column-label { color: var(--accent-ink); font-weight: 650; }
+
+@media (max-width: 720px) {
+    .report-charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+    .topbar-brand { flex-wrap: wrap; gap: var(--space-2); }
+    .topbar-brand .brandmark { flex: 1 1 100%; }
+    .topbar-tools { gap: var(--space-1); margin-inline-start: auto; }
+    .notice-row .row-actions { justify-content: start; }
+}
+
 /* The item code, sitting above the description it refers to. Small and
    recessive: it is a reference somebody quotes back, not something to
    read down the page. Monospaced so a column of them lines up and a
@@ -1231,6 +1552,36 @@ code.path {
   width: 100%;
   margin-bottom: var(--space-1);
 }
+.picker-status {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.82rem;
+}
+.picker-matches {
+    list-style: none;
+    margin: var(--space-1) 0 var(--space-2);
+    padding: 0;
+    max-height: 15rem;
+    overflow-y: auto;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.picker-matches button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border: 0;
+    padding: var(--space-2) var(--space-3);
+    text-align: start;
+    overflow-wrap: anywhere;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+}
+.picker-matches li + li { border-block-start: 1px solid var(--rule); }
+.picker-matches button:is(:hover, :focus-visible) { background: var(--row-hover); }
+.picker-matches button:focus-visible { outline-offset: -2px; }
 .picker-hint {
   margin: 0 0 var(--space-1);
   color: var(--ink-soft);
@@ -1289,26 +1640,27 @@ code.path {
     border-radius: var(--radius);
     background: var(--surface);
 }
-.analytics > summary {
-    cursor: pointer;
-    padding: var(--space-4) var(--space-5);
+.dashboard-statistics + .dashboard-statistics { margin-block-start: var(--space-4); }
+.dashboard-section-summary {
     display: flex;
-    align-items: baseline;
-    gap: var(--space-4);
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
+    gap: var(--space-3);
+    cursor: pointer;
     list-style: none;
+    padding: var(--space-4) var(--space-5);
 }
-.analytics > summary::-webkit-details-marker { display: none; }
-.analytics > summary::before {
-    content: "▸";
-    color: var(--ink-faint);
-    font-size: 0.9em;
-    transition: transform 0.15s ease;
-    display: inline-block;
-}
-.analytics[open] > summary::before { transform: rotate(90deg); }
-.analytics > summary:hover { background: var(--paper); }
-.analytics-title { font-weight: 600; color: var(--ink); }
+.dashboard-section-summary::-webkit-details-marker { display: none; }
+.dashboard-section-summary:hover { background: var(--paper); }
+.dashboard-section-summary:focus-visible { outline-offset: -3px; }
+.dashboard-section-summary h2 { margin: 0; }
+.dashboard-section-summary p { margin: var(--space-1) 0 0; }
+.dashboard-section-toggle { min-height: 44px; margin-inline-start: auto; }
+.dashboard-section-toggle span span { margin-inline-end: var(--space-1); }
+.dashboard-collapse, .dashboard-disclosure[open] > summary .dashboard-expand { display: none; }
+.dashboard-disclosure[open] > summary .dashboard-collapse { display: inline; }
+.report-panel[open] > summary { border-block-end: 1px solid var(--rule); }
 .analytics-body {
     padding: 0 var(--space-5) var(--space-5);
     border-block-start: 1px solid var(--rule);
@@ -1380,9 +1732,9 @@ code.path {
         --paid:         #0f6b4f;
         --paid-soft:    #e8f4ef;
         --paid-ink:     #0b4c38;
-        --void:         #a4262c;
-        --void-soft:    #fbecec;
-        --void-ink:     #7d1d22;
+        --void:         #8b2025;
+        --void-soft:    #d5c9c9;
+        --void-ink:     #6a191d;
         --draft:        #5a6876;
         --draft-soft:   #eef1f4;
         --row-hover:    #ffffff;
@@ -1392,8 +1744,7 @@ code.path {
         --accent-soft:  #eef1fb;
     }
     body { background: #fff; }
-    /* The customer's copy carries the logo in its letterhead already; a
-       second faint one in the margins is ink spent on nothing. */
+    /* Printed invoices have their own margin artwork in print.css. */
     body::before, body::after { display: none; }
     /* Navigation, the theme switch and the language switch are controls, and
        a control on paper is a smudge of ink that cannot be pressed. */
@@ -1403,13 +1754,31 @@ code.path {
 /* --------------------------------------------------------------------------
    The dropdown lists in Settings
    -------------------------------------------------------------------------- */
+.listdirectory {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-end: var(--space-5);
+}
+.listdirectory > section {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.listdirectory h2 { margin: 0; align-self: center; }
+
+@media (max-width: 720px) {
+    .listdirectory > section { grid-template-columns: minmax(0, 1fr); }
+}
 .listtabs {
     display: flex;
     flex-wrap: wrap;
     gap: 2px;
-    margin-block-end: var(--space-5);
-    border-block-end: 1px solid var(--rule);
 }
+#list-details { scroll-margin-block-start: var(--space-3); }
 .listtabs a {
     padding: var(--space-2) var(--space-4);
     color: var(--ink-soft);
@@ -1617,6 +1986,42 @@ body::after  { left: calc(100% - var(--edge) / 2); }
     body::before,
     body::after { display: none; }
 }
+
+.dashboard-heading h1 {
+    border-inline-start: 3px solid var(--brand-red);
+    padding-inline-start: var(--space-3);
+}
+
+.dashboard-watermark { display: none; }
+
+@media (max-width: 1460px) {
+    .dashboard-heading {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+    .dashboard-watermark {
+        display: block;
+        width: clamp(28px, 8vw, 96px);
+        aspect-ratio: 1.8;
+        background: var(--ink);
+        -webkit-mask: var(--watermark) center / contain no-repeat;
+        mask: var(--watermark) center / contain no-repeat;
+        opacity: 0.18;
+        pointer-events: none;
+    }
+}
+
+@media (max-width: 650px) {
+    .dashboard-heading {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .brandmark img.website-workshop-logo { max-width: 82px; }
+}
+
+.wa-templates summary { display: list-item; cursor: pointer; }
+.wa-templates:not([open]) summary { border-block-end: 0; }
 
 /* The content sits above the watermark, always. */
 /* Above the watermark, and the part of the column that takes up the slack
@@ -2058,6 +2463,21 @@ th.is-sorted .sort-link { color: var(--ink); font-weight: 700; }
 /* Without a cap a select stretches to the whole bar and pushes the button
    onto a line of its own. */
 .filterbar select { flex: 0 1 auto; min-width: 10rem; max-width: 18rem; width: auto; }
+
+@media (pointer: coarse) {
+    .toolbar :is(input[type="search"], select), .filterbar :is(input[type="search"], select) {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 560px) {
+    .toolbar input[type="search"], .toolbar input.grow[type="search"],
+    .filterbar input[type="search"] {
+        flex: 1 0 100%;
+        min-width: 0;
+        max-width: none;
+    }
+}
 /* The checkbox and its words travel together, so the label never wraps
    away from the box it belongs to. */
 .filterbar .check {
@@ -2077,3 +2497,37 @@ th.is-sorted .sort-link { color: var(--ink); font-weight: 700; }
     text-decoration: underline;
 }
 .btn.link:hover { background: none; color: var(--ink); }
+
+/* Settings shortcuts and section headers. */
+.btn.settings-whatsapp {
+    background: #12603e;
+    border-color: #12603e;
+    color: #fff;
+}
+.btn.settings-whatsapp:hover { background: #0a4d30; }
+.btn.settings-dropdowns {
+    background: #434c98;
+    border-color: #434c98;
+    color: #fff;
+}
+.btn.settings-dropdowns:hover { background: #343c80; }
+.settings-panel-head {
+    background: #e9eef8;
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+    box-shadow: inset 0 2px #7888c9;
+}
+.settings-panel-whatsapp {
+    background: #dff2e7;
+    box-shadow: inset 0 2px #389468;
+}
+[data-theme="dark"] .settings-panel-head { background: #252b3e; }
+[data-theme="dark"] .settings-panel-whatsapp { background: #1b352b; }
+#whatsapp-templates { scroll-margin-block-start: var(--space-3); }
+
+.whatsapp-image-field input[type="file"] { max-width: 100%; }
+#wa_image_preview {
+    max-width: 100%;
+    max-height: 15rem;
+    border-radius: var(--radius);
+}

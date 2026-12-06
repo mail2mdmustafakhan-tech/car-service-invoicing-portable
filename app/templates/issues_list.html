@@ -16,8 +16,8 @@
 </div>
 
 <form method="get" action="/issues" class="filterbar">
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ t('action.search') }}">
-  <select name="make">
+  <input type="search" name="q" enterkeyhint="search" autocapitalize="none" spellcheck="false" value="{{ q }}" placeholder="{{ t('action.search') }}" aria-label="{{ t('action.search') }}">
+  <select name="make" aria-label="{{ t('veh.make') }}">
     <option value="">{{ t('iss.all_makes') }}</option>
     {% for m in makes %}
       <option value="{{ m }}" {% if m == make %}selected{% endif %}>{{ m }}</option>
@@ -39,6 +39,7 @@
 </form>
 
 {% if issues %}
+  <div class="scrollx" tabindex="0" role="region" aria-label="{{ t('iss.title') }}">
   <table class="ledger">
     <thead>
       <tr>
@@ -83,6 +84,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 {% else %}
   <div class="empty">
     <p>{{ t('iss.none') }}</p>

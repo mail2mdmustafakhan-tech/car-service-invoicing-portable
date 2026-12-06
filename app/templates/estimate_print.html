@@ -52,7 +52,7 @@
     </div>
 
     {% if logo_uri %}
-      <div class="doc-logo"><img src="{{ logo_uri }}" alt=""></div>
+      <div class="doc-logo"><img src="{{ logo_uri }}" alt=""{% if website_logo %} class="website-workshop-logo"{% endif %}></div>
     {% endif %}
 
     <div class="doc-title">

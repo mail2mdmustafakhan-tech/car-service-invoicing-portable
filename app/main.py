@@ -18,6 +18,8 @@ the Settings page.
 
 from __future__ import annotations
 
+import csv
+from io import StringIO
 import os
 import threading
 import time
@@ -39,13 +41,16 @@ from markupsafe import Markup
 from . import (
     backups,
     charts,
+    dropdowns,
     exporting,
     forms,
     importing,
     item_import,
     messaging,
     register_import,
+    reporting,
     telemetry,
+    vehicle_previews,
 )
 from . import repository as repo
 from .db import backup_archive, connect, db_path, migrate, session
@@ -59,6 +64,10 @@ BASE_DIR = Path(__file__).parent
 
 #: Cookie the chosen interface language is remembered in.
 LANG_COOKIE = "carservice_lang"
+WEBSITE_LOGO = "advanced-repair-centre.png"
+WHATSAPP_TYPES = tuple(dropdowns.FIXED_OPTIONS["whatsapp_types"])
+WHATSAPP_TEMPLATE_LIMIT = 1000
+WHATSAPP_MESSAGE_LIMIT = 2500
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # one year
 
 
@@ -70,6 +79,13 @@ async def lifespan(app: FastAPI):
         applied = migrate(conn, verbose=True)
         if applied:
             print(f"Database upgraded: {', '.join(applied)}")
+        if os.environ.get("CARSERVICE_PORTABLE") == "1" and "020_customer_whatsapp.sql" in applied:
+            current_logo = repo.logo_state(conn)["logo_filename"]
+            if not current_logo or current_logo in {
+                "arc-logo-512.png", "arc-logo-1024.png", "arc-logo-512-white.png",
+            }:
+                logo = BASE_DIR / "static" / "img" / WEBSITE_LOGO
+                repo.set_logo(conn, logo.read_bytes(), filename=logo.name)
         print(f"Database ready at {db_path().resolve()}")
     finally:
         conn.close()
@@ -165,6 +181,7 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals.update(
     static=static_url,
     meter_list=charts.meter_list,
+    column_axis=charts.column_axis,
     donut=charts.donut,
     trend_chart=charts.trend,
     memory_chart=charts.sparkline,
@@ -318,6 +335,13 @@ def ctx(
             return value
         return localised(row, "label_en", lang) or value
 
+    def fixed_label(list_name: str, value: str, default: str | None = None) -> str:
+        row = option_labels.get((list_name, value))
+        if row and row[f"label_{lang}"]:
+            return row[f"label_{lang}"]
+        key = dropdowns.FIXED_OPTIONS[list_name][value]
+        return t(key, lang) if default is None else default
+
     def opt_label2(list_name: str, value: str) -> str:
         """Both languages, for the printed documents.
 
@@ -432,6 +456,7 @@ def ctx(
         "request": request,
         "settings": settings,
         "has_logo": bool(logo["logo_mime"]),
+        "website_logo": logo["logo_filename"] == WEBSITE_LOGO,
         # The margin watermark paints the logo's shape in a flat colour, so
         # it needs a logo whose background is transparent. One with a solid
         # background cannot be masked -- the mask is the whole rectangle,
@@ -456,6 +481,9 @@ def ctx(
         "options": options,
         "opt_label": opt_label,
         "opt_label2": opt_label2,
+        "fixed_options": dropdowns.FIXED_OPTIONS,
+        "whatsapp_template_limit": WHATSAPP_TEMPLATE_LIMIT,
+        "fixed_label": fixed_label,
         "counts_for": counts_for,
         "discount_label": discount_label,
         "is_vat_exempt": is_vat_exempt,
@@ -551,13 +579,14 @@ def dashboard(
         stats=repo.dashboard_stats(conn),
         recent=repo.list_invoices(conn, limit=8),
         unpaid=repo.unpaid_invoices(conn, limit=6),
-        revenue=repo.monthly_revenue(conn, months=6),
         in_workshop=repo.cars_in_workshop(conn, limit=8),
         waiting_estimates=repo.open_estimates(conn, limit=6),
         # The deeper figures. Gathered on every load rather than behind their
         # own request: these are a few thousand rows on one PC, and a second
         # round trip to open a panel would cost more than the queries do.
         analytics=_analytics(conn, current_lang(request, repo.get_settings(conn)), make=make),
+        unread_notifications=reporting.unread_notifications(conn),
+        **_dashboard_report_context(request, conn),
         # The same counts the list pages show, from the same function. Two
         # counts of the same thing that disagree are worse than no count at
         # all: one of them would be quietly wrong and nobody could tell
@@ -568,6 +597,109 @@ def dashboard(
         # that cannot be opened is a number somebody has to go and look up,
         # and these are the ones worth looking at.
         flagged=repo.list_flagged_customers(conn),
+    )
+
+
+def _dashboard_report_context(request: Request, conn: Connection) -> dict:
+    report = reporting.dashboard_report(conn, request.query_params)
+    return {"report": report, "report_money": lambda amount: format_money(amount, report["currency"])}
+
+
+@app.get("/dashboard/report", response_class=HTMLResponse)
+def dashboard_report_partial(request: Request, conn: Connection = Depends(get_conn)) -> HTMLResponse:
+    return render(request, conn, "_dashboard_report.html", **_dashboard_report_context(request, conn))
+
+
+def _collection_page(rows: list, number: int, per_page: int = 30) -> repo.Page:
+    total = len(rows)
+    number = min(max(1, number), max(1, (total + per_page - 1) // per_page))
+    start = (number - 1) * per_page
+    return repo.Page(rows=rows[start:start + per_page], total=total, number=number, per_page=per_page)
+
+
+@app.get("/notifications", response_class=HTMLResponse)
+def notifications_page(
+    request: Request, kind: str = "", show: str = "unread", page: int = 1,
+    conn: Connection = Depends(get_conn),
+) -> HTMLResponse:
+    kind = kind if kind in reporting.NOTICE_KINDS else ""
+    show = show if show in ("unread", "read", "all") else "unread"
+    all_rows = reporting.notifications(conn)
+    unread = {key: 0 for key in reporting.NOTICE_KINDS}
+    rows = []
+    for row in all_rows:
+        if not row["read_at"]:
+            unread[row["kind"]] += 1
+        if kind and row["kind"] != kind:
+            continue
+        if show == "all" or bool(row["read_at"]) == (show == "read"):
+            rows.append(row)
+    return render(
+        request, conn, "notifications.html", kinds=reporting.NOTICE_KINDS, kind=kind,
+        show=show, page=_collection_page(rows, page), unread=unread,
+        unread_notifications=sum(unread.values()), notice_money=format_money,
+    )
+
+
+@app.post("/notifications/read")
+def notice_read(
+    kind: str = Form(...), subject: int = Form(..., gt=0), event: str = Form(..., max_length=32),
+    read: int = Form(1), show: str = Form("unread"), filter_kind: str = Form(""),
+    conn: Connection = Depends(get_conn),
+):
+    if kind in reporting.NOTICE_KINDS:
+        reporting.mark_notification(conn, kind, subject, event, read == 1)
+    query = urlencode({
+        "show": show if show in ("unread", "read", "all") else "unread",
+        "kind": filter_kind if filter_kind in reporting.NOTICE_KINDS else "",
+    })
+    return go(f"/notifications?{query}")
+
+
+def _receivables_context(request: Request, conn: Connection) -> dict:
+    default = repo.get_settings(conn)["currency_code"]
+    currencies = reporting.currency_choices(conn, default)
+    currency = request.query_params.get("currency", default)
+    currency = currency if currency in currencies else default
+    query = request.query_params.get("q", "")[:100].strip()
+    bucket = request.query_params.get("bucket", "")
+    bucket = bucket if bucket in reporting.BUCKETS else ""
+    rows, amounts = reporting.receivables(conn, currency, query.casefold())
+    return dict(
+        rows=[row for row in rows if not bucket or row["bucket"] == bucket],
+        amounts=amounts, total=sum(amounts.values()), buckets=reporting.BUCKETS,
+        bucket=bucket, q=query, ar_currency=currency, currencies=currencies,
+        ar_money=lambda amount: format_money(amount, currency),
+        export_query=urlencode({"bucket": bucket, "q": query, "currency": currency}),
+    )
+
+
+@app.get("/receivables", response_class=HTMLResponse)
+def receivables_page(request: Request, page: int = 1, conn: Connection = Depends(get_conn)):
+    report = _receivables_context(request, conn)
+    return render(request, conn, "receivables.html", page=_collection_page(report["rows"], page), **report)
+
+
+@app.get("/receivables/export.csv")
+def receivables_csv(request: Request, conn: Connection = Depends(get_conn)) -> Response:
+    report = _receivables_context(request, conn)
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(("Invoice", "Customer", "Issued", "Due", "Currency", "Invoice total", "Paid", "Balance", "Days overdue"))
+
+    def text_cell(value):
+        text = str(value or "")
+        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+    for row in report["rows"]:
+        writer.writerow((
+            text_cell(row["invoice_no"]), text_cell(row["name"]), row["issue_date"], row["due_date"] or "",
+            text_cell(report["ar_currency"]), from_minor(row["total_minor"]), from_minor(row["paid_minor"]),
+            from_minor(row["balance"]), max(0, row["days"]) if row["days"] is not None else "",
+        ))
+    return Response(
+        "\ufeff" + output.getvalue(), media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="receivables-aging.csv"'},
     )
 
 
@@ -594,7 +726,6 @@ def _analytics(conn: Connection, lang: str, make: str = "") -> dict[str, Any]:
     rather than in the template keeps the charts testable without rendering a
     page, and keeps the template to laying things out.
     """
-    money = repo.monthly_money(conn, months=12)
     _, option_labels = repo.all_options(conn)
     # One query, two uses: the chart shows the common makes, the filter
     # offers all of them. Asking twice with different limits read every
@@ -640,8 +771,6 @@ def _analytics(conn: Connection, lang: str, make: str = "") -> dict[str, Any]:
             for row in repo.issue_case_counts(conn)
         ],
         "top_customers": repo.top_customers(conn),
-        "owed_trend": [(row["ym"], round(row["outstanding_minor"] / 100)) for row in money],
-        "invoiced_trend": [(row["ym"], round(row["invoiced_minor"] / 100)) for row in money],
     }
 
 
@@ -1225,6 +1354,8 @@ def vehicles_list(
         conn,
         "vehicles_list.html",
         vehicles=vehicles,
+        vehicle_preview=vehicle_previews.describe,
+        photo_versions=repo.vehicle_photo_versions(conn, [row["id"] for row in vehicles.rows]),
         page=vehicles,
         makes=[r["label"] for r in repo.cars_by_make(conn)],
         make=make,
@@ -1316,13 +1447,45 @@ def vehicle_create(
 def vehicle_detail(
     vehicle_id: int, request: Request, conn: Connection = Depends(get_conn)
 ) -> HTMLResponse:
+    vehicle = repo.get_vehicle(conn, vehicle_id)
     return render(
         request,
         conn,
         "vehicle_detail.html",
-        vehicle=repo.get_vehicle(conn, vehicle_id),
+        vehicle=vehicle,
+        preview=vehicle_previews.describe(vehicle),
+        photo_version=repo.vehicle_photo_versions(conn, [vehicle_id]).get(vehicle_id),
         history=repo.vehicle_history(conn, vehicle_id),
     )
+
+
+@app.get("/vehicles/{vehicle_id}/photo")
+def vehicle_photo(vehicle_id: int, conn: Connection = Depends(get_conn)) -> Response:
+    photo = repo.get_vehicle_photo(conn, vehicle_id)
+    if not photo:
+        return Response(status_code=404)
+    return Response(
+        bytes(photo["data"]), media_type=photo["mime"],
+        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.post("/vehicles/{vehicle_id}/photo")
+async def vehicle_photo_upload(
+    vehicle_id: int, photo: UploadFile = File(...), conn: Connection = Depends(get_conn),
+):
+    data = await photo.read(repo.MAX_VEHICLE_PHOTO_BYTES + 1)
+    try:
+        repo.save_vehicle_photo(conn, vehicle_id, data)
+    except ValueError:
+        return go(f"/vehicles/{vehicle_id}", msg="veh.photo_invalid")
+    return go(f"/vehicles/{vehicle_id}", msg="msg.saved")
+
+
+@app.post("/vehicles/{vehicle_id}/photo/remove")
+def vehicle_photo_remove(vehicle_id: int, conn: Connection = Depends(get_conn)):
+    repo.delete_vehicle_photo(conn, vehicle_id)
+    return go(f"/vehicles/{vehicle_id}", msg="msg.deleted")
 
 
 @app.get("/vehicles/{vehicle_id}/edit", response_class=HTMLResponse)
@@ -3314,18 +3477,19 @@ def lists_page(
     list_name: str = "sources",
     conn: Connection = Depends(get_conn),
 ) -> HTMLResponse:
-    if list_name not in repo.OPTION_LISTS:
-        list_name = "sources"
+    groups = {
+        "editable": repo.OPTION_LISTS,
+        "workflow": dropdowns.FIXED_OPTIONS,
+        "records": dropdowns.RECORD_SOURCES,
+    }
+    group = next((key for key, lists in groups.items() if list_name in lists), None)
+    if group is None:
+        list_name, group = "sources", "editable"
+    rows = repo.list_options(conn, list_name, include_inactive=True) if group != "records" else []
     return render(
-        request,
-        conn,
-        "settings_lists.html",
-        list_name=list_name,
-        # Switched-off values are shown here, greyed, because this is the one
-        # screen where their existence matters: it explains why re-adding
-        # something says it is already there.
-        rows=repo.list_options(conn, list_name, include_inactive=True),
-        lists=repo.OPTION_LISTS,
+        request, conn, "settings_lists.html", list_name=list_name, group=group, groups=groups,
+        rows=rows, overrides={row["value"]: row for row in rows},
+        record_source=dropdowns.RECORD_SOURCES.get(list_name), translate=t,
     )
 
 
@@ -3337,6 +3501,8 @@ def lists_add(
     label_ar: str = Form(""),
     conn: Connection = Depends(get_conn),
 ):
+    if list_name not in repo.OPTION_LISTS:
+        return go("/settings/lists")
     try:
         repo.create_option(
             conn,
@@ -3347,6 +3513,29 @@ def lists_add(
         )
     except ValueError as exc:
         return go(f"/settings/lists?list_name={list_name}", err=str(exc))
+    return go(f"/settings/lists?list_name={list_name}", msg="msg.saved")
+
+
+@app.post("/settings/lists/fixed")
+def lists_save_fixed(
+    list_name: str = Form(...),
+    value: list[str] = Form(default=[]),
+    label_en: list[str] = Form(default=[]),
+    label_ar: list[str] = Form(default=[]),
+    conn: Connection = Depends(get_conn),
+):
+    choices = dropdowns.FIXED_OPTIONS.get(list_name)
+    if choices is None:
+        return go("/settings/lists")
+    if (
+        len(value) != len(choices) or set(value) != set(choices)
+        or len(label_en) != len(value) or len(label_ar) != len(value)
+        or any(len(label) > 120 for label in (*label_en, *label_ar))
+    ):
+        return go(f"/settings/lists?list_name={list_name}", msg="lists.labels_invalid")
+
+    labels = {code: (en.strip(), ar.strip()) for code, en, ar in zip(value, label_en, label_ar, strict=True)}
+    repo.save_fixed_option_labels(conn, list_name, labels)
     return go(f"/settings/lists?list_name={list_name}", msg="msg.saved")
 
 
@@ -3366,6 +3555,10 @@ def lists_save(
     checkbox is not submitted at all, which would shift these parallel lists
     out of step with each other and switch off the wrong value.
     """
+    if list_name not in repo.OPTION_LISTS:
+        return go("/settings/lists")
+    if any(repo.get_option(conn, option_id_value)["list_name"] != list_name for option_id_value in option_id):
+        return go(f"/settings/lists?list_name={list_name}", msg="lists.labels_invalid")
     for i, option_id_value in enumerate(option_id):
         repo.update_option(
             conn,
@@ -3384,8 +3577,104 @@ def lists_delete(
     list_name: str = Form(...),
     conn: Connection = Depends(get_conn),
 ):
+    if list_name not in repo.OPTION_LISTS or repo.get_option(conn, option_id)["list_name"] != list_name:
+        return go("/settings/lists")
     repo.delete_option(conn, option_id)
     return go(f"/settings/lists?list_name={list_name}", msg="msg.deleted")
+
+
+@app.get("/settings/whatsapp", response_class=HTMLResponse)
+def whatsapp_settings(
+    request: Request,
+    conn: Connection = Depends(get_conn),
+    kind: str = "reminder",
+    audience: str = "",
+    q: str = Query("", max_length=100),
+    page: int = 1,
+    customer: int = 0,
+) -> HTMLResponse:
+    settings = repo.get_settings(conn)
+    lang = current_lang(request, settings)
+    kind = kind if kind in WHATSAPP_TYPES else "reminder"
+    audience = "overdue" if audience == "overdue" else "all"
+    days = settings["whatsapp_reminder_days"]
+    cutoff = (date.today() - timedelta(days=days)).isoformat() if audience == "overdue" else None
+    recipients = repo.page_whatsapp_customers(conn, search=q.strip(), visit_cutoff=cutoff, page=page)
+    templates_by_type = {
+        key: settings[f"whatsapp_{key}_{lang}"] or t(f"wa.default.{key}", lang)
+        for key in WHATSAPP_TYPES
+    }
+
+    country_code = settings["default_country_code"]
+    draft_customer = repo.get_whatsapp_contact(conn, customer) if customer else None
+    draft_message = ""
+    draft_number = ""
+    if draft_customer:
+        draft_number = messaging.customer_whatsapp_number(draft_customer["phone"], country_code)
+        if draft_number:
+            draft_message = messaging.render_template(templates_by_type[kind], {
+                "customer": localised(draft_customer, "name", lang),
+                "business": localised(settings, "business_name_en", lang),
+                "last_visit": draft_customer["last_visit"] or "",
+            })
+
+    links = {}
+    for row in recipients.rows:
+        if messaging.customer_whatsapp_number(row["phone"], country_code):
+            links[row["id"]] = "/settings/whatsapp?" + urlencode({
+                "kind": kind, "audience": audience, "q": q, "page": recipients.number,
+                "customer": row["id"],
+            }) + "#wa-compose"
+
+    return render(
+        request, conn, "settings_whatsapp.html", recipients=recipients, links=links,
+        kinds=WHATSAPP_TYPES, kind=kind, audience=audience, q=q, reminder_days=days,
+        message_limit=WHATSAPP_MESSAGE_LIMIT,
+        draft_customer=draft_customer, draft_message=draft_message, draft_number=draft_number,
+        customer_unavailable=bool(customer and draft_customer is None),
+    )
+
+
+@app.post("/settings/whatsapp/templates")
+def save_whatsapp_templates(
+    request: Request,
+    conn: Connection = Depends(get_conn),
+    days: int = Form(..., ge=1, le=3650),
+    reminder: str = Form("", max_length=WHATSAPP_TEMPLATE_LIMIT),
+    offer: str = Form("", max_length=WHATSAPP_TEMPLATE_LIMIT),
+    greeting: str = Form("", max_length=WHATSAPP_TEMPLATE_LIMIT),
+    appointment: str = Form("", max_length=WHATSAPP_TEMPLATE_LIMIT),
+    follow_up: str = Form("", max_length=WHATSAPP_TEMPLATE_LIMIT),
+    from_settings: bool = Form(False),
+):
+    lang = current_lang(request, repo.get_settings(conn))
+    templates = {
+        "reminder": reminder, "offer": offer, "greeting": greeting,
+        "appointment": appointment, "follow_up": follow_up,
+    }
+    values = {
+        f"whatsapp_{kind}_{lang}": template.strip()
+        for kind, template in templates.items()
+    }
+    repo.update_settings(conn, {"whatsapp_reminder_days": days, **values})
+    if from_settings:
+        return RedirectResponse("/settings?msg=msg.saved#whatsapp-templates", status_code=303)
+    return go("/settings/whatsapp", msg="msg.saved")
+
+
+@app.post("/settings/whatsapp/open")
+def open_customer_whatsapp(
+    conn: Connection = Depends(get_conn),
+    customer_id: int = Form(..., gt=0),
+    message: str = Form(..., max_length=WHATSAPP_MESSAGE_LIMIT),
+):
+    customer = repo.get_customer(conn, customer_id)
+    country = repo.get_settings(conn)["default_country_code"]
+    number = messaging.customer_whatsapp_number(customer["phone"], country)
+    message = message.strip()
+    if not customer["is_active"] or not number or not message:
+        return go("/settings/whatsapp", msg="wa.unavailable")
+    return RedirectResponse(messaging.whatsapp_link("+" + number, message), status_code=303)
 
 
 @app.post("/settings")
@@ -3745,8 +4034,8 @@ def manifest(request: Request, conn: Connection = Depends(get_conn)) -> JSONResp
             "scope": "/",
             "display": "standalone",
             "orientation": "any",
-            "background_color": "#f7f8fa",
-            "theme_color": "#24306b",
+            "background_color": "#0c0d10",
+            "theme_color": "#0c0d10",
             "lang": lang,
             "dir": "rtl" if lang == "ar" else "ltr",
             "icons": icons,
@@ -3779,7 +4068,7 @@ def api_customers(
         [
             {
                 "id": c["id"],
-                "label": _customer_label(c),
+                "label": _customer_label(c, lang),
                 "no_vat": bool(c["no_vat"]),
                 "alert_level": c["alert_level"] or "",
                 "alert_label": t(f"alert.{c['alert_level']}", lang) if c["alert_level"] else "",
@@ -3791,9 +4080,9 @@ def api_customers(
     )
 
 
-def _customer_label(c: Any) -> str:
-    """"Name — phone", the same shape the template writes into an option."""
-    name = c["name"] or ""
+def _customer_label(c: Any, lang: str) -> str:
+    """Use the same localized name as the original options."""
+    name = localised(c, "name", lang)
     return f"{name} — {c['phone']}" if c["phone"] else name
 
 

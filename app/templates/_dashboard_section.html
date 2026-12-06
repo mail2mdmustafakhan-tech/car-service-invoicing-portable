@@ -1,0 +1,12 @@
+{% macro section_summary(title, heading_id, hint=none) -%}
+<summary class="dashboard-section-summary">
+  <div>
+    <h2 id="{{ heading_id }}">{{ title }}</h2>
+    {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+  </div>
+  <span class="btn accent dashboard-section-toggle" aria-hidden="true">
+    <span class="dashboard-expand"><span>+</span> {{ t('action.expand') }}</span>
+    <span class="dashboard-collapse"><span>−</span> {{ t('action.collapse') }}</span>
+  </span>
+</summary>
+{%- endmacro %}

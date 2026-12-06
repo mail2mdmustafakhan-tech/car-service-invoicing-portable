@@ -1,19 +1,28 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field with context %}
+{% from "_whatsapp_templates.html" import template_form with context %}
 {% block title %}{{ t('set.title') }}{% endblock %}
 
 {% block content %}
 <div class="pagehead">
   <h1>{{ t('set.title') }}</h1>
   <div class="actions">
-    <a class="btn" href="/settings/lists">{{ t('lists.title') }}</a>
+    <a class="btn settings-whatsapp" href="/settings/whatsapp">{{ t('wa.title') }}</a>
+    <a class="btn settings-dropdowns" href="/settings/lists">{{ t('lists.title') }}</a>
   </div>
 </div>
+
+<section class="panel" id="whatsapp-templates" aria-labelledby="whatsapp-templates-title">
+  <div class="panel-head settings-panel-head settings-panel-whatsapp">
+    <h2 id="whatsapp-templates-title">{{ t('wa.settings_templates') }}</h2>
+  </div>
+  {{ template_form(from_settings=true) }}
+</section>
 
 <form method="post" action="/settings">
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.business') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.business') }}</h2></div>
     <div class="panel-body">
       <p class="hint" style="margin-block-start:0">
         {{ 'These details appear at the top of every printed invoice.' if lang == 'en'
@@ -39,7 +48,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.tax') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.tax') }}</h2></div>
     <div class="panel-body">
       <div class="grid-3">
         {{ field('vat_rate', t('set.vat_rate'), fmt_rate(settings['vat_rate_bp']),
@@ -65,7 +74,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.estimates') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.estimates') }}</h2></div>
     <div class="panel-body">
       <div class="grid-3">
         {{ field('estimate_prefix', t('set.estimate_prefix'), settings['estimate_prefix'],
@@ -81,7 +90,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.messaging') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.messaging') }}</h2></div>
     <div class="panel-body">
       {{ field('default_country_code', t('set.country_code'), settings['default_country_code'],
                attrs='inputmode="numeric" class="num" style="max-width:120px"',
@@ -101,7 +110,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.numbering') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.numbering') }}</h2></div>
     <div class="panel-body">
       <div class="grid-2">
         {{ field('invoice_prefix', t('set.invoice_prefix'), settings['invoice_prefix'],
@@ -117,7 +126,7 @@
 
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.contract') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.contract') }}</h2></div>
     <div class="panel-body">
       <div class="grid-2">
         {{ field('business_tagline_en', t('set.tagline_en'), settings['business_tagline_en'],
@@ -162,13 +171,14 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.appearance') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.appearance') }}</h2></div>
     <div class="panel-body">
       <div class="field" style="max-width:320px">
         <label for="f_default_language">{{ t('set.default_language') }}</label>
         <select id="f_default_language" name="default_language">
-          {% for code, name in LANGUAGES.items() %}
-          <option value="{{ code }}" {% if settings['default_language'] == code %}selected{% endif %}>{{ name }}</option>
+          {% for code in fixed_options.languages %}
+            <option value="{{ code }}" {% if settings['default_language'] == code %}selected{% endif %}>
+              {{ fixed_label('languages', code) }}</option>
           {% endfor %}
         </select>
       </div>
@@ -195,7 +205,7 @@
 </form>
 
   <section class="panel">
-    <div class="panel-head"><h2>{{ t('set.logo') }}</h2></div>
+    <div class="panel-head settings-panel-head"><h2>{{ t('set.logo') }}</h2></div>
     <div class="panel-body">
       <p class="hint" style="margin-block-start:0">{{ t('set.logo_hint') }}</p>
       {# Its own form: a file upload needs multipart encoding, and keeping it
@@ -204,9 +214,7 @@
         <div style="display:flex;gap:var(--space-5);align-items:flex-start;flex-wrap:wrap">
           {% if has_logo %}
             <img src="{{ logo_url }}" alt="{{ t('set.logo') }}"
-                 style="height:72px;width:auto;max-width:140px;object-fit:contain;
-                        border:1px solid var(--rule);border-radius:var(--radius);
-                        padding:6px;background:#fff">
+                 class="settings-logo{% if website_logo %} website-workshop-logo{% endif %}">
           {% endif %}
           <div style="flex:1 1 260px">
             <div class="field">
@@ -244,7 +252,7 @@
   </section>
 
 <section class="panel" style="margin-block-start:var(--space-6)">
-  <div class="panel-head"><h2>{{ t('set.backup') }}</h2></div>
+  <div class="panel-head settings-panel-head"><h2>{{ t('set.backup') }}</h2></div>
   <div class="panel-body">
     {# Two downloads doing different jobs, labelled so nobody grabs the wrong
        one in a hurry: the zip is what you restore from, the workbook is what
@@ -306,7 +314,7 @@
 {# Entering historical invoices. Next to the numbering settings it
    affects, and worded so the reason to switch it off again is plain. #}
 <section class="panel">
-  <h2>{{ t('set.custom_no') }}</h2>
+  <div class="panel-head settings-panel-head"><h2>{{ t('set.custom_no') }}</h2></div>
   <div class="panel-body">
     <form method="post" action="/settings/custom-invoice-no" class="inline-form">
       <div class="check">
@@ -322,7 +330,7 @@
 
 {# Records. Sits beside backups because it answers the same worry. #}
 <section class="panel">
-  <h2>{{ t('set.protect') }}</h2>
+  <div class="panel-head settings-panel-head"><h2>{{ t('set.protect') }}</h2></div>
   <div class="panel-body">
     <form method="post" action="/settings/protect-records" class="inline-form">
       <div class="check">
@@ -339,7 +347,7 @@
 {# Last on the page on purpose. Nobody needs this until something feels
    slow, and putting it higher would suggest it is part of the daily job. #}
 <section class="panel">
-  <h2>{{ t('perf.title') }}</h2>
+  <div class="panel-head settings-panel-head"><h2>{{ t('perf.title') }}</h2></div>
   <div class="panel-body">
     <p class="hint">{{ t('perf.lede') }}</p>
     <p><a class="btn" href="/settings/performance">{{ t('perf.title') }}</a></p>

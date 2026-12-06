@@ -20,8 +20,8 @@
         <div class="field">
           <label for="f_kind">{{ t('cat.kind') }}</label>
           <select id="f_kind" name="kind">
-            <option value="service" {% if editing and item['kind'] == 'service' %}selected{% endif %}>{{ t('cat.kind_service') }}</option>
-            <option value="part"    {% if editing and item['kind'] == 'part' %}selected{% endif %}>{{ t('cat.kind_part') }}</option>
+            <option value="service" {% if editing and item['kind'] == 'service' %}selected{% endif %}>{{ fixed_label('catalog_kinds', 'service') }}</option>
+            <option value="part"    {% if editing and item['kind'] == 'part' %}selected{% endif %}>{{ fixed_label('catalog_kinds', 'part') }}</option>
           </select>
         </div>
 
